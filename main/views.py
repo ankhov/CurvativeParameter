@@ -14,10 +14,11 @@ from django.db import transaction
 from django.db.models import Count, Max, Min, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST, require_http_methods
 
 from . import thermo
-from .forms import MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, RegisterForm, parse_points
+from .forms import MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, IsothermForm, RegisterForm, parse_points
 from .models import CalculationResult, Point, ReferenceEntry, Table
 from .security import limited_calculation
 
@@ -139,7 +140,10 @@ def api_crosscheck(request):
         return json_error(" ".join(exc.messages).replace("x2; GE", "x₂; значение"))
     x, y = np.array(points).T
     if mode == "energy":
-        params = thermo.least_squares(x, y, t)
+        try:
+            params = thermo.least_squares(x, y, t)
+        except (ValueError, np.linalg.LinAlgError) as error:
+            return json_error(str(error))
     else:
         if np.any(y <= 0):
             return json_error("Измеренные давления должны быть положительными.")
@@ -296,6 +300,70 @@ def reference_points():
     return json.loads((Path(__file__).parent / "data/reference_points.json").read_text(encoding="utf-8"))
 
 
+EXAMPLE_SYSTEM = "1-Chlorobutane(1) + Ethanol(2)"
+
+
+@never_cache
+@require_http_methods(["GET", "POST", "HEAD"])
+def quick_fit(request):
+    if request.method == "POST":
+        return quick_fit_submit(request)
+    if request.GET.get("new") == "1":
+        return render(request, "quick_fit.html", {"form": IsothermForm()})
+    series = request.GET.get("series")
+    if series is None:
+        system, temperature = EXAMPLE_SYSTEM, 278.15
+    else:
+        if not series.isascii() or not series.isdecimal() or len(series) > 18:
+            raise Http404
+        entry = get_object_or_404(ReferenceEntry, pk=int(series))
+        system, temperature = entry.system, entry.temperature
+    points = reference_points().get(system, {}).get(str(temperature))
+    if not points:
+        raise Http404
+    inputs = {"solution": system, "temperature": temperature,
+              "points": "\n".join(f"{x:.15g}; {g:.15g}" for x, g in points)}
+    return quick_fit_result(request, IsothermForm(initial=inputs), system, temperature, points,
+                            from_reference=True)
+
+
+@limited_calculation
+def quick_fit_submit(request):
+    form = IsothermForm(request.POST, request.FILES)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            return quick_fit_result(request, form, data["solution"], data["temperature"], data["parsed_points"])
+        except (FloatingPointError, OverflowError, np.linalg.LinAlgError):
+            form.add_error(None, "Расчёт выходит за численный диапазон. Проверьте значения и единицы.")
+        except ValueError as error:
+            form.add_error(None, error)
+    return render(request, "quick_fit.html", {"form": form})
+
+
+def quick_fit_result(request, form, system, temperature, points, from_reference=False):
+    x, g = zip(*points)
+    a12, a21 = thermo.least_squares(x, g, temperature)
+    rows, metrics = thermo.evaluate(a12, a21, x, g, temperature)
+    measured = [r for r in rows if not r["boundary"]]
+    if request.method == "POST" and request.POST.get("output") == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["System", "T_K", "A12", "A21", "x2", "GE_exp_J_mol", "GE_model_J_mol",
+                         "model_minus_exp_J_mol", "abs_error_J_mol", "rel_error_percent"])
+        for r in measured:
+            writer.writerow([csv_text(system), temperature, a12, a21, r["x2"], r["gexp"], r["gmod"],
+                             r["gmod"] - r["gexp"], r["abs"], r["rel"]])
+        return csv_response(buf.getvalue(), f"margules-{temperature:g}K.csv")
+    points_text = "\n".join(f"{xi}; {gi}" for xi, gi in points)
+    return render(request, "quick_fit.html", {
+        "form": form, "system": system, "temperature": temperature, "points_text": points_text,
+        "a12": a12, "a21": a21, "metrics": metrics, "worst": max(measured, key=lambda r: r["abs"]),
+        "plot": {"rows": measured, "curve": thermo.model_curve(a12, a21, temperature)},
+        "from_reference": from_reference, "martinez": from_reference and system == EXAMPLE_SYSTEM,
+    })
+
+
 def reference(request):
     pressure = request.GET.get("section") == "pressure"
     selected = request.GET.get("substance" if pressure else "system")
@@ -321,8 +389,10 @@ def reference(request):
             if not entries:
                 raise Http404
             context.update(name=selected, entries=entries)
+            points = reference_points().get(selected, {})
+            for e in entries:
+                e.has_measurements = str(e.temperature) in points
             if context["graph"]:
-                points = reference_points().get(selected, {})
                 context["isotherms"] = [
                     {"curve": thermo.model_curve(e.a12, e.a21, e.temperature),
                      "rows": [{"x2": x, "gexp": g} for x, g in points.get(str(e.temperature), [])]}

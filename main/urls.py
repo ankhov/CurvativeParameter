@@ -5,6 +5,7 @@ from . import views
 from .forms import LoginForm
 
 urlpatterns = [
+    path("quick-fit/", views.quick_fit, name="quick_fit"),
     path("crosscheck/", views.crosscheck, name="crosscheck"),
     path("api/crosscheck/", views.api_crosscheck, name="api_crosscheck"),
     path("account/data/", views.account_data, name="account_data"),

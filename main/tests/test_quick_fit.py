@@ -1,0 +1,55 @@
+import csv
+import io
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from main.models import CalculationResult, ReferenceEntry, Table
+
+
+class QuickFitTests(TestCase):
+    def test_reference_example_and_series_selection(self):
+        url = reverse("quick_fit")
+        demo = self.client.get(url)
+        self.assertEqual(demo.context["metrics"]["n"], 16)
+        self.assertAlmostEqual(demo.context["a12"], 2.486528, places=5)
+        self.assertContains(demo, "10.1021/je0000874")
+        series = ReferenceEntry.objects.get(system=demo.context["system"], temperature=283.15)
+        self.assertContains(self.client.get(reverse("reference"), {"system": series.system}),
+                            f'{url}?series={series.pk}')
+        other = self.client.get(url, {"series": series.pk})
+        self.assertEqual(other.context["temperature"], 283.15)
+        self.assertAlmostEqual(other.context["a21"], series.a21)
+        self.assertNotContains(self.client.get(url, {"new": 1}), "quick-plot-data")
+        missing = ReferenceEntry.objects.get(system="2-Methyl-1-propanol(1) + n-Hexane(2)")
+        self.assertEqual(self.client.get(url, {"series": missing.pk}).status_code, 404)
+
+    def test_anonymous_upload_can_be_edited_and_exported(self):
+        url = reverse("quick_fit")
+        text = "x2;GE\n0.2;320\n0.5;500\n0.8;320"
+        body = {"solution": "=demo", "temperature": "298,15", "points": "obsolete"}
+        page = self.client.post(url, {**body, "file": SimpleUploadedFile("points.csv", text.encode())})
+        self.assertContains(page, "0.5;500")
+        self.assertNotContains(page, "obsolete")
+        self.assertAlmostEqual(page.context["a12"], 0.8067909)
+        self.assertLess(page.context["metrics"]["rmse"], 1e-9)
+        result = self.client.post(url, {**body, "points": page.context["points_text"], "output": "csv"})
+        records = list(csv.DictReader(io.StringIO(result.content.decode("utf-8-sig"))))
+        self.assertEqual(len(records), 3)
+        self.assertEqual(records[0]["System"], "'=demo")
+        self.assertEqual(float(records[1]["GE_exp_J_mol"]), 500)
+        self.assertAlmostEqual(float(records[0]["A12"]), page.context["a12"])
+        self.assertFalse(Table.objects.exists())
+        self.assertFalse(CalculationResult.objects.exists())
+
+    def test_invalid_upload_and_degenerate_inputs_keep_recoverable_form(self):
+        url = reverse("quick_fit")
+        bad_file = SimpleUploadedFile("bad.csv", b"0.3;bad\n0.5;500")
+        page = self.client.post(url, {"temperature": 300, "file": bad_file, "points": "old"})
+        self.assertContains(page, "0.3;bad")
+        self.assertNotContains(page, "quick-plot-data")
+        for points in ("0.5;2\n0.5000000000000001;3", "0.2;1e308\n0.8;-1e308"):
+            page = self.client.post(url, {"temperature": 300, "points": points})
+            self.assertTrue(page.context["form"].non_field_errors())
+            self.assertNotContains(page, "quick-plot-data")

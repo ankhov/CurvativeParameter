@@ -54,11 +54,10 @@ def parse_points(text):
     return sorted(points)
 
 
-class DatasetForm(forms.Form):
-    title = forms.CharField(label="Название", max_length=200)
+class IsothermForm(forms.Form):
     solution = forms.CharField(label="Система", max_length=200, required=False,
                                help_text="Например: 1-Chlorobutane(1) + Ethanol(2)")
-    temperature = forms.FloatField(label="Температура, K", min_value=0.01, max_value=2000)
+    temperature = forms.FloatField(label="Температура, K", min_value=0.01, max_value=2000, localize=True)
     points = forms.CharField(label="Экспериментальные точки", required=False, widget=forms.Textarea)
     file = forms.FileField(label="или CSV-файл", required=False)
 
@@ -72,9 +71,13 @@ class DatasetForm(forms.Form):
         data = super().clean()
         text = data.get("points", "")
         f = data.get("file")
+        if self.files.get("file"):
+            self.data = self.data.copy()
+            self.data["points"] = ""
         if f:
             try:
                 text = f.read().decode("utf-8-sig")
+                self.data["points"] = text
             except UnicodeDecodeError:
                 self.add_error("file", "Файл должен быть в кодировке UTF-8.")
                 return data
@@ -86,6 +89,10 @@ class DatasetForm(forms.Form):
         except forms.ValidationError as e:
             self.add_error("file" if f else "points", e)
         return data
+
+
+class DatasetForm(IsothermForm):
+    title = forms.CharField(label="Название", max_length=200)
 
 
 class EvaluateForm(forms.Form):

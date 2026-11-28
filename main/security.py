@@ -80,7 +80,8 @@ class StandSecurity:
 def limited_calculation(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if rate_limit(f"calc:{request.user.pk}", settings.CALCULATIONS_PER_MINUTE):
+        identity = request.user.pk if request.user.is_authenticated else "guest:" + request.META.get("REMOTE_ADDR", "unknown")
+        if rate_limit(f"calc:{identity}", settings.CALCULATIONS_PER_MINUTE):
             return refusal(request, "Лимит расчётов достигнут. Повторите через минуту.", 429)
         if not calculation_slot.acquire(blocking=False):
             return refusal(request, "Выполняется другой расчёт. Повторите позже.", 429)

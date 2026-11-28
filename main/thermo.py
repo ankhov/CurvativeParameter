@@ -268,9 +268,11 @@ def model_curve(a12, a21, temperature, points=201):
 
 
 def least_squares(x, g, temperature):
-    """Точное МНК-решение (модель линейна по A12, A21). Используется только как эталон в тестах."""
+    """Прямой МНК-подбор двух определимых параметров при заданной температуре."""
     f = Objective(x, g, temperature)
-    sol, *_ = np.linalg.lstsq(f.m, f.g, rcond=None)
+    sol, _, rank, _ = np.linalg.lstsq(f.m, f.g, rcond=None)
+    if rank < 2:
+        raise ValueError("Для подбора двух параметров нужны более различающиеся значения x₂.")
     return float(sol[0]), float(sol[1])
 
 

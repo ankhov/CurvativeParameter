@@ -59,16 +59,17 @@
     <div class="isotherm-temperature">
       <label for="model-temperature">Температура изотермы</label>
       <select class="select" id="model-temperature"{% if entries|length == 1 %} disabled{% endif %}>
-        {% for e in entries %}<option value="{{ forloop.counter0 }}">{{ e.temperature|floatformat:2 }} K</option>{% endfor %}
+        {% for e in entries %}<option value="{{ forloop.counter0 }}" {% if e.has_measurements %}data-fit-url="{% url 'quick_fit' %}?series={{ e.pk }}"{% endif %}>{{ e.temperature|floatformat:2 }} K</option>{% endfor %}
       </select>
+      <a class="btn btn--sm" id="reference-fit" {% if entries.0.has_measurements %}href="{% url 'quick_fit' %}?series={{ entries.0.pk }}"{% else %}hidden{% endif %}>Подобрать по исходным точкам</a>
     </div>
     <div class="chart" id="energy-model"></div>
     <p class="chart-note">x₂ — мольная доля второго вещества в названии смеси.</p>
     {{ isotherms|json_script:"isotherms" }}
   {% else %}
     <div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="Параметры Маргулеса">
-      <table class="table"><thead><tr><th class="num">Температура<span class="column-unit">K</span></th><th class="num">A₁₂</th><th class="num">A₂₁</th><th class="num">Абс. погрешность<span class="column-unit">Дж/моль</span></th><th class="num">Отн. погрешность<span class="column-unit">%</span></th></tr></thead>
-      <tbody>{% for e in entries %}<tr><td class="num">{{ e.temperature|floatformat:2 }}</td><td class="num">{{ e.a12|floatformat:3 }}</td><td class="num">{{ e.a21|floatformat:3 }}</td><td class="num">{{ e.abs_error|floatformat:0 }}</td><td class="num">{% if e.rel_error > 7 %}<span class="badge badge--warning">{{ e.rel_error|floatformat:1 }}</span>{% else %}{{ e.rel_error|floatformat:1 }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+      <table class="table"><thead><tr><th class="num">Температура<span class="column-unit">K</span></th><th class="num">A₁₂</th><th class="num">A₂₁</th><th class="num">Абс. погрешность<span class="column-unit">Дж/моль</span></th><th class="num">Отн. погрешность<span class="column-unit">%</span></th><th>Исходные точки</th></tr></thead>
+      <tbody>{% for e in entries %}<tr><td class="num">{{ e.temperature|floatformat:2 }}</td><td class="num">{{ e.a12|floatformat:3 }}</td><td class="num">{{ e.a21|floatformat:3 }}</td><td class="num">{{ e.abs_error|floatformat:0 }}</td><td class="num">{% if e.rel_error > 7 %}<span class="badge badge--warning">{{ e.rel_error|floatformat:1 }}</span>{% else %}{{ e.rel_error|floatformat:1 }}{% endif %}</td><td>{% if e.has_measurements %}<a href="{% url 'quick_fit' %}?series={{ e.pk }}" aria-label="Разобрать изотерму при {{ e.temperature|floatformat:2 }} K">Разобрать изотерму</a>{% else %}Нет в архиве{% endif %}</td></tr>{% endfor %}</tbody></table>
     </div>
   {% endif %}
 </section>

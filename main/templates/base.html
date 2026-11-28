@@ -19,6 +19,7 @@
       </a>
       {% with p=request.resolver_match.url_name %}
       <nav class="nav" aria-label="Основная навигация">
+        <a href="{% url 'quick_fit' %}" {% if p == 'quick_fit' %}aria-current="page"{% endif %}>Быстрый подбор</a>
         {% if user.is_authenticated %}
           <a href="{% url 'calculate' %}" {% if p == 'calculate' %}aria-current="page"{% endif %}>Расчёт</a>
           <a href="{% url 'dataset_list' %}" {% if p|slice:":7" == 'dataset' %}aria-current="page"{% endif %}>Наборы данных</a>

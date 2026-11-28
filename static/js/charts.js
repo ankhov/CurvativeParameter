@@ -63,14 +63,14 @@ export function resize(el) {
 
 // ---- трассы ----
 
-function experimentTrace(rows) {
+function experimentTrace(rows, name = "Эксперимент") {
   const pts = rows.filter((r) => !r.boundary);
   return {
-    name: "Эксперимент",
+    name,
     type: "scatter", mode: "markers",
     x: pts.map((r) => r.x2), y: pts.map((r) => r.gexp),
     marker: { size: 8, color: css("--text"), line: { width: 1.5, color: css("--surface") } },
-    hovertemplate: `x₂ = %{x:.4f}<br>Gᴱ эксп = %{y:.1f} Дж/моль<extra></extra>`,
+    hovertemplate: `x₂ = %{x:.4f}<br>Gᴱ = %{y:.1f} Дж/моль<extra></extra>`,
   };
 }
 
@@ -95,10 +95,10 @@ function curveTrace(curve, name, color, width = 2.4) {
 
 // ---- графики ----
 
-export function pointsChart(el, rows, curve = null, curveName = "Модель Маргулеса") {
+export function pointsChart(el, rows, curve = null, curveName = "Модель Маргулеса", pointName) {
   draw(el, () => ({
     data: [boundaryTrace(), ...(curve ? [curveTrace(curve, curveName, css("--accent"))] : []),
-      ...(rows.length ? [experimentTrace(rows)] : [])],
+      ...(rows.length ? [experimentTrace(rows, pointName)] : [])],
     layout: { xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(GE) },
   }));
 }

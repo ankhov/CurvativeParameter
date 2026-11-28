@@ -15,6 +15,11 @@ if (model) {
   const isotherms = JSON.parse(document.getElementById("isotherms").textContent);
   function showIsotherm() {
     const {rows, curve} = isotherms[temperatures.value];
+    const fit = document.getElementById("reference-fit");
+    const fitUrl = temperatures.selectedOptions[0].dataset.fitUrl;
+    fit.hidden = !fitUrl;
+    if (fitUrl) fit.href = fitUrl;
+    else fit.removeAttribute("href");
     pointsChart(model, rows, curve);
   }
   temperatures.addEventListener("change", showIsotherm);

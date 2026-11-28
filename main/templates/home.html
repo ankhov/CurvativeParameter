@@ -6,14 +6,14 @@
 <section class="workbench">
   <div class="workbench__intro">
     <span class="home-kicker">Термодинамика бинарных растворов</span>
-    <h1>От эксперимента<br>к модели <span>Маргулеса</span></h1>
+    <h1>Параметры <span>Маргулеса</span><br>по вашей изотерме</h1>
     <p>Загрузите точки избыточной энергии Гиббса. Сервис подберёт параметры A<sub>12</sub> и A<sub>21</sub> и покажет, насколько точно модель описывает вашу смесь.</p>
     <div class="home-actions">
       {% if user.is_authenticated %}
         <a class="btn" href="{% url 'calculate' %}">Перейти к расчёту</a>
         <a class="home-secondary" href="{% url 'dataset_create' %}">Добавить данные</a>
       {% else %}
-        <a class="btn" href="{% url 'register' %}">Создать аккаунт</a>
+        <a class="btn" href="{% url 'quick_fit' %}">Разобрать пример</a>
         <a class="home-secondary" href="{% url 'reference' %}">Открыть справочник</a>
       {% endif %}
     </div>
@@ -21,7 +21,7 @@
   <figure class="isotherm-figure">
     <figcaption><strong>1-хлорбутан + этанол</strong><span>278,15 K</span></figcaption>
     <img src="{% static 'images/ethanol-isotherm.svg' %}" width="480" height="200" alt="Избыточная энергия Гиббса растёт, достигает максимума при доле этанола около 0,45 и снижается. Точки опыта близки к кривой модели.">
-    <div class="plot-key"><span>Модель Маргулеса</span><span>Эксперимент</span></div>
+    <div class="plot-key"><span>Модель Маргулеса</span><span>Данные статьи</span></div>
   </figure>
 </section>
 {% if user.is_authenticated and recent_results %}
@@ -48,11 +48,11 @@
 {% endif %}
 
 <section data-reveal>
-  <div class="section-title"><h2>Как это работает</h2></div>
+  <div class="section-title"><h2>Работа с изотермой</h2></div>
   <div class="home-flow">
-    <article>{% include "_icon.html" with name="table" size=24 %}<h3>Загрузите изотерму</h3><p>Укажите температуру и вставьте точки из таблицы или CSV-файла.</p></article>
-    <article>{% include "_icon.html" with name="flask" size=24 %}<h3>Подберите параметры</h3><p>Выберите метод оптимизации или сравните все пять на одной изотерме.</p></article>
-    <article>{% include "_icon.html" with name="chart" size=24 %}<h3>Оцените точность</h3><p>Сравните кривую с опытом, изучите отклонения и выгрузите результат в CSV.</p></article>
+    <article>{% include "_icon.html" with name="table" size=24 %}<h3><a href="{% url 'quick_fit' %}?new=1">Подобрать по своим точкам</a></h3><p>Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.</p></article>
+    <article>{% include "_icon.html" with name="flask" size=24 %}<h3><a href="{% url 'calculate' %}">Сравнить пять методов</a></h3><p>В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.</p></article>
+    <article>{% include "_icon.html" with name="chart" size=24 %}<h3><a href="{% url 'crosscheck' %}">Пересчитать Gᴱ и давление</a></h3><p>Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.</p></article>
   </div>
 </section>
 <section data-reveal class="home-library">

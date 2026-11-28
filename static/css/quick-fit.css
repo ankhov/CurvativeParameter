@@ -1,0 +1,31 @@
+.fit-workspace { display: grid; grid-template-columns: minmax(17rem, .85fr) minmax(0, 1.75fr); gap: 1.25rem; align-items: start; }
+.fit-workspace > * { min-width: 0; }
+.fit-input .stack { --gap: 1rem; }
+.fit-links { font-size: .9rem; justify-content: space-between; }
+.fit-input textarea { min-height: 10rem; }
+.fit-header { padding: 1.25rem clamp(1rem,3vw,2rem); color: #f4f8f2; background: #183d34; }
+.fit-header h2 { font-size: clamp(1.35rem,2.6vw,2.1rem); line-height: 1.2; overflow-wrap: anywhere; margin: .35rem 0; }
+.fit-header p, .fit-header a { color: #d6e8d8; font-size: .9rem; }
+.fit-header a { text-decoration: underline; text-underline-offset: .2em; }
+.fit-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0; background: var(--surface-2); }
+.fit-metrics div { padding: .9rem 1rem; border-bottom: 1px solid var(--border); }
+.fit-metrics dt { color: var(--text-2); font-size: .85rem; }
+.fit-metrics dd { font: 600 clamp(1.1rem,2vw,1.55rem) var(--font-mono); color: var(--accent); margin: .35rem 0 0; overflow-wrap: anywhere; }
+.fit-body { padding: 1rem clamp(.75rem,2vw,1.5rem); }
+.fit-switch { display: inline-flex; padding: 3px; gap: 3px; border-radius: .6rem; background: var(--surface-2); border: 1px solid var(--border); }
+.fit-switch button { font: inherit; font-size: .9rem; cursor: pointer; border: 0; border-radius: .4rem; background: transparent; color: var(--text-2); padding: .4rem .8rem; }
+.fit-switch button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+.fit-body .chart { height: clamp(18rem,33vw,22rem); }
+.fit-worst { padding: .8rem 1rem; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.fit-table { margin: 1rem 0; }
+.fit-table summary { cursor: pointer; padding: .5rem 0; color: var(--accent); font-weight: 600; }
+.fit-header .fit-mobile-edit { display: none; }
+.fit-input, .fit-output { scroll-margin-top: 6rem; }
+#fit-edited { margin-bottom: .75rem; }
+@media (max-width: 800px) {
+  .fit-workspace { grid-template-columns: minmax(0,1fr); }
+  .fit-example .fit-output { grid-row: 1; }
+  .fit-header .fit-mobile-edit { display: block; width: fit-content; margin-top: .75rem; }
+  .fit-input, .fit-output { scroll-margin-top: 8rem; }
+}
+@media (max-width: 1000px) { .fit-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }

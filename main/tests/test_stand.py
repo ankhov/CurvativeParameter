@@ -1,5 +1,6 @@
 import csv
 import io
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
@@ -13,6 +14,8 @@ from .test_web import make_table
 
 class StandTests(TestCase):
     def setUp(self):
+        # Keep consecutive requests inside the same quota window, even at :59.
+        self.enterContext(patch("main.security.time")).time.return_value = 120
         cache.clear()
         self.addCleanup(cache.clear)
         self.user = User.objects.create_user("stand-test")
