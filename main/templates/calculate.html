@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Расчёт{% endblock %}
+{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Расчёт параметров A<sub>12</sub>, A<sub>21</sub></h1>
+    <p class="lead">Подберите параметры Маргулеса по изотерме и сравните модель с экспериментом.</p>
+  </div>
+  <a class="btn btn--convert" id="cross-link" href="{% url 'crosscheck' %}{% if selected %}?dataset={{ selected }}{% endif %}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
+</div>
+
+{% if not tables %}
+  <div class="card">
+    <div class="empty">
+      <div class="empty__icon">{% include "_icon.html" with name="table" size=44 %}</div>
+      <h3>Нет наборов данных</h3>
+      <p>Добавьте температуру и точки x₂, Gᴱ вручную или из CSV.</p>
+      <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} Добавить набор</a>
+    </div>
+  </div>
+{% else %}
+<div class="grid grid--sidebar">
+  <form id="calc-form" class="card sticky" method="post" action="{% url 'api_calculate' %}" novalidate>
+    {% csrf_token %}
+    <div class="card__body">
+      <div class="field">
+        <label class="label" for="dataset">Набор данных</label>
+        <select class="select" id="dataset" name="dataset" required>
+          {% for t in tables %}
+            <option value="{{ t.pk }}" {% if t.pk == selected %}selected{% endif %} {% if t.n_points < 2 %}disabled{% endif %}>
+              {{ t.title }} — {{ t.temperature|floatformat:2 }} K, {{ t.n_points }} т.
+            </option>
+          {% endfor %}
+        </select>
+        <a class="hint" href="{% url 'dataset_create' %}">+ Добавить новый набор</a>
+      </div>
+
+      <fieldset class="field choice-list" style="margin-top:20px">
+        <legend class="label" style="margin-bottom:8px">Метод оптимизации</legend>
+        {% for key, label in methods %}
+          <label class="choice">
+            <input type="radio" name="method" value="{{ key }}" {% if forloop.counter == 4 %}checked{% endif %}>
+            <span class="choice__dot" style="--swatch: var(--m-{{ key }})"></span>
+            <span class="choice__title">{{ label }}</span>
+            <span class="choice__desc">
+              {% if key == "gauss" %}Покоординатный спуск, шаг 0,001
+              {% elif key == "gauss_step" %}Шаг растёт при серии успехов, дробится при неудаче
+              {% elif key == "gradient" %}Аналитический градиент, постоянный шаг α = 1/L
+              {% elif key == "gradient_step" %}Шаг ×1,05 при улучшении, ×0,5 с откатом при ухудшении
+              {% elif key == "annealing" %}Стохастический глобальный поиск, критерий Метрополиса{% endif %}
+            </span>
+          </label>
+        {% endfor %}
+        <label class="choice choice--compare">
+          <input type="radio" name="method" value="all">
+          <span class="choice__dot" style="--swatch: conic-gradient(var(--m-gauss) 0 20%, var(--m-gauss_step) 0 40%, var(--m-gradient) 0 60%, var(--m-gradient_step) 0 80%, var(--m-annealing) 0)"></span>
+          <span class="choice__title">Сравнить все методы</span>
+          <span class="choice__desc">Пять расчётов на одних данных, без сохранения</span>
+        </label>
+      </fieldset>
+    </div>
+    <div class="card__foot">
+      <button class="btn btn--primary btn--block" type="submit" id="calc-submit">
+        {% include "_icon.html" with name="play" %} <span>Рассчитать</span>
+      </button>
+    </div>
+  </form>
+
+  <section id="calc-output" aria-live="polite" aria-busy="false">
+    <div class="card" data-state="empty">
+      <div class="empty">
+        <div class="empty__icon">{% include "_icon.html" with name="chart" size=44 %}</div>
+        <h3>Результат появится здесь</h3>
+        <p>Выберите набор данных и метод, затем нажмите «Рассчитать». Одиночный расчёт сохраняется в историю.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/calculate.js' %}"></script>{% endblock %}

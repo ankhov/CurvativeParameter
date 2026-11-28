@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static l10n %}
+{% block title %}Пересчёт энергии и давления{% endblock %}
+{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Пересчёт энергии и давления</h1>
+  <p class="lead">Введите измерения при одной температуре, чтобы получить кривые Gᴱ(x₂) и P(x₂).</p>
+  <details class="model-assumptions"><summary>Когда применима модель?</summary>
+    <p>Два компонента, однородная жидкая фаза и идеальный пар. При высоком давлении или расслоении жидкости точность модели требует отдельной проверки.</p>
+  </details>
+</div></div>
+<div class="grid grid--sidebar">
+  <form id="cross-form" class="card" action="{% url 'api_crosscheck' %}" method="post">
+    {% csrf_token %}
+    <div class="card__body stack">
+      {% if table %}<p>Исходная изотерма: <a href="{% url 'dataset_detail' table.pk %}">{{ table.title }}</a></p>{% endif %}
+      <label class="field">Что измерено?
+        <select class="select" name="mode"><option value="energy">Избыточная энергия Gᴱ, Дж/моль</option><option value="pressure">Общее давление P, кПа</option></select>
+      </label>
+      <label class="field">Температура, K
+        <input class="input" name="temperature" inputmode="decimal" required value="{{ table.temperature|unlocalize }}" placeholder="298,15">
+      </label>
+      <label class="field"><span id="cross-label">Точки x₂ и Gᴱ, Дж/моль</span>
+        <textarea class="textarea" name="points" required aria-describedby="cross-format">{{ points }}</textarea>
+      </label>
+      <p class="hint" id="cross-format">Одна пара на строку, через точку с запятой или табуляцию. x₂ — мольная доля второго компонента в жидкости.</p>
+      <div class="input-group">
+        <label class="field">P₁⁰, кПа<input class="input" name="p1" inputmode="decimal" required></label>
+        <label class="field">P₂⁰, кПа<input class="input" name="p2" inputmode="decimal" required></label>
+      </div>
+      <p class="hint">Введите давления насыщенного пара чистых компонентов при температуре изотермы.</p>
+      <details><summary>Выбрать давления из справочника</summary>
+        <label class="field">Система в порядке ваших компонентов
+          <select class="select" id="source-system"><option value="">Выберите систему</option><option value="1">1-хлорбутан (1) + этанол (2)</option><option value="2">1-хлорбутан (1) + 1-гексанол (2)</option></select>
+        </label>
+        <a href="{% url 'reference' %}?section=pressure" target="_blank" rel="noopener">Таблица давлений и источник</a>
+        <button class="btn btn--sm" type="button" id="use-source">Подставить при указанной температуре</button>
+        <p class="hint" role="status" id="source-status"></p>
+      </details>
+    </div>
+    <div class="card__foot"><button class="btn btn--primary" type="submit">Построить кривые</button></div>
+  </form>
+  <section class="stack">
+    <p role="status" id="cross-status"></p>
+    <div id="cross-results" class="stack" hidden>
+      <div class="card"><div class="card__head"><h2>Согласие с измерениями</h2></div><div class="card__body stack"><p id="cross-fit"></p><p id="cross-prediction"></p><p class="small muted">Пунктир показывает идеальный раствор. Для него Gᴱ = 0, а давление линейно меняется между давлениями чистых компонентов. Сравнивайте ошибку подбора с неопределённостью своего эксперимента.</p></div></div>
+      <div class="card"><div class="card__head"><h2>Давление смеси</h2></div><div class="chart" id="pressure-chart"></div></div>
+      <div class="card"><div class="card__head"><h2>Избыточная энергия</h2></div><div class="chart" id="energy-chart"></div></div>
+      <button class="btn" type="button" id="cross-download">Скачать обе кривые в CSV</button>
+    </div>
+  </section>
+</div>
+{{ saturation|json_script:"saturation-data" }}
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/crosscheck.js' %}"></script>{% endblock %}

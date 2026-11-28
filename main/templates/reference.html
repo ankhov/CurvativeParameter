@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if selected %}{{ name }} · {% endif %}Справочник{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/reference.css' %}?v=3">
+{% if selected and graph %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endif %}
+{% endblock %}
+{% block content %}
+{% if not selected %}
+<section class="catalog-intro">
+  <h1>Термодинамический справочник</h1>
+  <nav class="catalog-switch" aria-label="Разделы справочника">
+    <a href="{% url 'reference' %}{% querystring section=None page=None %}" {% if not pressure %}aria-current="page"{% endif %}>Энергия смесей</a>
+    <a href="{% url 'reference' %}{% querystring section='pressure' page=None %}" {% if pressure %}aria-current="page"{% endif %}>Давления чистых веществ</a>
+  </nav>
+  <form class="catalog-search" method="get" role="search">
+    {% if pressure %}<input type="hidden" name="section" value="pressure">{% endif %}
+    <label for="catalog-query">{% if pressure %}Найти вещество{% else %}Найти смесь по одному или двум компонентам{% endif %}</label>
+    <div><input id="catalog-query" class="input" type="search" name="q" value="{{ query }}" maxlength="200" placeholder="{% if pressure %}Например, этанол{% else %}Например, этанол + хлорбутан{% endif %}"><button class="btn" type="submit">Найти</button></div>
+  </form>
+</section>
+<div class="catalog-heading">
+  <h2>{% if pressure %}Вещества{% else %}Бинарные системы{% endif %} <span>{{ page.paginator.count }}</span></h2>
+  {% if query %}<a href="{% url 'reference' %}{% querystring q=None page=None %}">Сбросить поиск</a>{% endif %}
+  {% if not pressure %}<a href="{% url 'reference_export' %}">{% include "_icon.html" with name="download" %} Весь каталог смесей в CSV</a>{% endif %}
+</div>
+<ul class="catalog-grid">
+{% for item in page %}
+  <li><a href="{% if pressure %}{% querystring substance=item.key %}{% else %}{% querystring system=item.system %}{% endif %}">
+    <strong>{{ item.system }}</strong>
+    <span>{{ item.t_min|floatformat:2 }}{% if item.t_min != item.t_max %}–{{ item.t_max|floatformat:2 }}{% endif %} K</span>
+    <small>Записей · {{ item.n }}</small>
+  </a></li>
+{% empty %}
+  <li class="catalog-empty">{% if query %}Совпадений нет. Попробуйте часть названия или один компонент.{% else %}В этом разделе пока нет данных.{% endif %}</li>
+{% endfor %}
+</ul>
+{% if page.has_other_pages %}
+<nav class="catalog-pages" aria-label="Страницы результатов">
+  {% if page.has_previous %}<a class="btn" href="{% url 'reference' %}{% querystring page=page.previous_page_number %}">Назад</a>{% endif %}
+  <span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn" href="{% url 'reference' %}{% querystring page=page.next_page_number %}">Далее</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<a href="{% url 'reference' %}{% querystring system=None substance=None view=None %}">К результатам поиска</a>
+<section class="catalog-detail{% if pressure and not graph %} catalog-detail--pressure-table{% endif %}">
+  <header>
+    <p>{% if pressure %}Давление насыщенного пара{% else %}Параметры Маргулеса{% endif %}</p>
+    <h1>{{ name }}</h1>
+    <nav class="catalog-switch" aria-label="Представление данных">
+      <a href="{% url 'reference' %}{% querystring view=None %}" {% if not graph %}aria-current="page"{% endif %}>Таблица</a>
+      <a href="{% url 'reference' %}{% querystring view='graph' %}" {% if graph %}aria-current="page"{% endif %}>{% if pressure %}График по температуре{% else %}Модель Gᴱ(x₂){% endif %}</a>
+    </nav>
+  </header>
+  {% if pressure %}
+    {% include "_pressure_catalog.html" %}
+  {% elif graph %}
+    <div class="isotherm-temperature">
+      <label for="model-temperature">Температура изотермы</label>
+      <select class="select" id="model-temperature"{% if entries|length == 1 %} disabled{% endif %}>
+        {% for e in entries %}<option value="{{ forloop.counter0 }}">{{ e.temperature|floatformat:2 }} K</option>{% endfor %}
+      </select>
+    </div>
+    <div class="chart" id="energy-model"></div>
+    <p class="chart-note">x₂ — мольная доля второго вещества в названии смеси.</p>
+    {{ isotherms|json_script:"isotherms" }}
+  {% else %}
+    <div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="Параметры Маргулеса">
+      <table class="table"><thead><tr><th class="num">Температура<span class="column-unit">K</span></th><th class="num">A₁₂</th><th class="num">A₂₁</th><th class="num">Абс. погрешность<span class="column-unit">Дж/моль</span></th><th class="num">Отн. погрешность<span class="column-unit">%</span></th></tr></thead>
+      <tbody>{% for e in entries %}<tr><td class="num">{{ e.temperature|floatformat:2 }}</td><td class="num">{{ e.a12|floatformat:3 }}</td><td class="num">{{ e.a21|floatformat:3 }}</td><td class="num">{{ e.abs_error|floatformat:0 }}</td><td class="num">{% if e.rel_error > 7 %}<span class="badge badge--warning">{{ e.rel_error|floatformat:1 }}</span>{% else %}{{ e.rel_error|floatformat:1 }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if selected and graph %}<script type="module" src="{% static 'js/reference.js' %}?v=3"></script>{% endif %}{% endblock %}

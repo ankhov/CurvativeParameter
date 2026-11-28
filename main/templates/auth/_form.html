@@ -1,0 +1,18 @@
+{% csrf_token %}
+{% if form.non_field_errors %}
+  <div class="alert alert--error" role="alert" style="margin-bottom:16px">
+    {% include "_icon.html" with name="alert" %}
+    <div class="alert__body">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+  </div>
+{% endif %}
+{% for field in form %}
+  <div class="field">
+    <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="unit">— необязательно</span>{% endif %}</label>
+    <input class="input" type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+           value="{% if field.field.widget.input_type != 'password' %}{{ field.value|default:'' }}{% endif %}"
+           {% if field.field.required %}required{% endif %} {% if field.errors %}aria-invalid="true"{% endif %}
+           autocomplete="{% if field.html_name == 'username' %}username{% elif field.html_name == 'email' %}email{% elif field.html_name == 'password' %}current-password{% else %}new-password{% endif %}">
+    {% for e in field.errors %}<span class="error-text">{{ e }}</span>{% endfor %}
+    {% if field.help_text and field.html_name != 'password1' %}<span class="hint">{{ field.help_text|striptags }}</span>{% endif %}
+  </div>
+{% endfor %}

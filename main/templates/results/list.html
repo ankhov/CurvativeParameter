@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}История расчётов{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>История расчётов</h1>
+    <p class="lead">Одиночные расчёты сохраняются автоматически.</p>
+  </div>
+  <a class="btn btn--primary" href="{% url 'calculate' %}">{% include "_icon.html" with name="play" %} Новый расчёт</a>
+</div>
+
+<nav class="tabs" aria-label="Фильтр по методу" style="margin-bottom:16px">
+  <a class="tab" href="{% url 'result_list' %}" style="display:inline-flex;align-items:center" {% if not method %}aria-current="page"{% endif %}>Все</a>
+  {% for key, label in methods %}
+    <a class="tab" href="?method={{ key }}" style="display:inline-flex;align-items:center;gap:6px" {% if method == key %}aria-current="page"{% endif %}><span class="swatch" style="--swatch: var(--m-{{ key }})"></span>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<section class="card card--flush">
+  {% if results %}
+  <div class="card__body table-wrap">
+    <table class="table">
+      <thead><tr>
+        <th>Дата</th><th>Набор данных</th><th>Метод</th>
+        <th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th><th class="num">Итерации</th>
+      </tr></thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td class="faint small nowrap"><a class="row-link" href="{% url 'result_detail' r.pk %}">{{ r.created_at|date:"d.m.Y H:i" }}</a></td>
+          <td>{% if r.table %}<a href="{% url 'dataset_detail' r.table.pk %}">{{ r.title }}</a>{% else %}{{ r.title }} <span class="badge" title="Набор удалён">без набора</span>{% endif %}</td>
+          <td class="nowrap"><span class="row" style="gap:8px"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span>{{ r.algorithm }}</span></td>
+          <td class="num">{{ r.param_a|floatformat:4 }}</td>
+          <td class="num">{{ r.param_b|floatformat:4 }}</td>
+          <td class="num">{{ r.average_op|floatformat:2|default:"—" }}</td>
+          <td class="num">{{ r.iterations }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty__icon">{% include "_icon.html" with name="chart" size=44 %}</div>
+    <h3>{% if method %}Нет расчётов этим методом{% else %}История пуста{% endif %}</h3>
+    <p>Запустите расчёт — результат сохранится здесь вместе с таблицей погрешностей.</p>
+    <a class="btn btn--primary" href="{% url 'calculate' %}">Перейти к расчёту</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Наборы данных{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Наборы данных</h1>
+    <p class="lead">Ваши и общие изотермы.</p>
+  </div>
+  <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} Новый набор</a>
+</div>
+
+<section class="card card--flush">
+  {% if tables %}
+  <div class="card__body table-wrap">
+    <table class="table">
+      <thead><tr>
+        <th>Название</th><th>Система</th><th class="num">T, K</th><th class="num">Точек</th><th>Добавлен</th><th></th>
+      </tr></thead>
+      <tbody>
+        {% for t in tables %}
+        <tr>
+          <td><a class="row-link" href="{% url 'dataset_detail' t.pk %}">{{ t.title }}</a>
+            {% if not t.owner_id %}<span class="badge" style="margin-left:6px">общий</span>{% endif %}</td>
+          <td class="muted">{{ t.solution|default:"—" }}</td>
+          <td class="num">{{ t.temperature|floatformat:2 }}</td>
+          <td class="num">{{ t.n_points }}</td>
+          <td class="faint small nowrap">{{ t.created_at|date:"d.m.Y" }}</td>
+          <td class="nowrap" style="text-align:right">
+            <a class="btn btn--sm" href="{% url 'calculate' %}?dataset={{ t.pk }}">Рассчитать</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty__icon">{% include "_icon.html" with name="table" size=44 %}</div>
+    <h3>Наборов пока нет</h3>
+    <p>Вставьте точки x<sub>2</sub>; G<sup>E</sup> из статьи или загрузите CSV — после этого можно запускать расчёт.</p>
+    <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} Добавить набор</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

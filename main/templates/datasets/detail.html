@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ table.title }}{% endblock %}
+{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a> / {{ table.title }}</nav>
+    <h1>{{ table.title }}</h1>
+    <div class="meta-list">
+      {% if table.solution %}<span>Система: <b>{{ table.solution }}</b></span>{% endif %}
+      <span>T = <b>{{ table.temperature|floatformat:2 }} K</b></span>
+      <span>Точек: <b>{{ points|length }}</b></span>
+      {% if not table.owner_id %}<span class="badge">общий набор</span>{% endif %}
+    </div>
+  </div>
+  <div class="row">
+    <a class="btn btn--convert" href="{% url 'crosscheck' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
+    {% if can_edit %}
+    <form method="post" action="{% url 'dataset_delete' table.pk %}" data-confirm="Удалить набор «{{ table.title }}»? Сохранённые результаты останутся в истории без привязки к набору.">
+      {% csrf_token %}
+      <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} Удалить</button>
+    </form>
+    {% endif %}
+    <a class="btn btn--primary" href="{% url 'calculate' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="play" %} Рассчитать</a>
+  </div>
+</div>
+
+<div class="grid grid--sidebar-r">
+  <section class="card">
+    <div class="card__head"><h2>Изотерма G<sup>E</sup>(x<sub>2</sub>)</h2><span class="small faint" id="eval-caption">экспериментальные точки</span></div>
+    <div class="card__body"><div class="chart" id="dataset-chart"></div></div>
+  </section>
+
+  <form class="card" id="eval-form" method="post" action="{% url 'api_evaluate' table.pk %}" novalidate>
+    {% csrf_token %}
+    <div class="card__head"><h2>Проверка параметров</h2></div>
+    <div class="card__body">
+      <p class="small muted" style="margin-bottom:16px">Введите A<sub>12</sub>, A<sub>21</sub> (например, из статьи или справочника), чтобы сравнить модель с этим экспериментом.</p>
+      <div class="input-group">
+        <div class="field">
+          <label class="label" for="a12">A<sub>12</sub></label>
+          <input class="input input--mono" id="a12" name="a12" inputmode="decimal" required value="{{ prefill.a12 }}" placeholder="0.000">
+        </div>
+        <div class="field">
+          <label class="label" for="a21">A<sub>21</sub></label>
+          <input class="input input--mono" id="a21" name="a21" inputmode="decimal" required value="{{ prefill.a21 }}" placeholder="0.000">
+        </div>
+      </div>
+      <div id="eval-output" aria-live="polite" style="margin-top:16px"></div>
+    </div>
+    <div class="card__foot">
+      <button class="btn btn--block" type="submit" id="eval-submit">Построить модель</button>
+    </div>
+  </form>
+</div>
+
+<div class="grid grid--2" style="margin-top:20px">
+  <section class="card card--flush">
+    <div class="card__head"><h2>Экспериментальные точки</h2></div>
+    <div class="card__body table-wrap table-scroll" tabindex="0" role="region" aria-label="Экспериментальные точки">
+      <table class="table table--compact">
+        <thead><tr><th class="num">№</th><th class="num">Мольная доля<span class="column-unit">x₂</span></th><th class="num">Энергия Gᴱ<span class="column-unit">Дж/моль</span></th></tr></thead>
+        <tbody>
+          {% for p in points %}
+          <tr><td class="num faint">{{ forloop.counter }}</td><td class="num">{{ p.x_value|floatformat:4 }}</td><td class="num">{{ p.y_value|floatformat:1 }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card card--flush">
+    <div class="card__head"><h2>Мои расчёты по этому набору</h2></div>
+    {% if results %}
+    <div class="card__body table-wrap">
+      <table class="table table--compact">
+        <thead><tr><th>Метод</th><th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th></tr></thead>
+        <tbody>
+          {% for r in results %}
+          <tr>
+            <td><a class="row-link row" style="gap:8px" href="{% url 'result_detail' r.pk %}"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span>{{ r.algorithm }}</a></td>
+            <td class="num">{{ r.param_a|floatformat:4 }}</td>
+            <td class="num">{{ r.param_b|floatformat:4 }}</td>
+            <td class="num">{{ r.average_op|floatformat:2|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty" style="padding:36px 20px">
+      <p>Расчётов пока нет.</p>
+      <a class="btn btn--sm" href="{% url 'calculate' %}?dataset={{ table.pk }}">Рассчитать параметры</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{{ dataset_json|json_script:"dataset-data" }}
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/dataset-detail.js' %}"></script>{% endblock %}

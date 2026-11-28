@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Новый набор данных{% endblock %}
+{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a> / Новый</nav>
+    <h1>Новый набор данных</h1>
+    <p class="lead">Одна изотерма: температура и экспериментальные точки «x<sub>2</sub>; G<sup>E</sup>». Граничные точки x<sub>2</sub> = 0 и 1 добавлять не нужно — модель учитывает их сама.</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate class="grid grid--2">
+  {% csrf_token %}
+  <section class="card">
+    <div class="card__head"><h2>Параметры</h2></div>
+    <div class="card__body">
+      {% if form.non_field_errors %}<div class="alert alert--error" style="margin-bottom:16px">{{ form.non_field_errors }}</div>{% endif %}
+
+      <div class="field">
+        <label class="label" for="id_title">Название</label>
+        <input class="input" id="id_title" name="title" maxlength="200" required value="{{ form.title.value|default:'' }}"
+               placeholder="Хлорбутан + этанол, 278 K" {% if form.title.errors %}aria-invalid="true"{% endif %}>
+        {% for e in form.title.errors %}<span class="error-text">{{ e }}</span>{% endfor %}
+      </div>
+
+      <div class="input-group" style="margin-top:16px">
+        <div class="field">
+          <label class="label" for="id_solution">Система</label>
+          <input class="input" id="id_solution" name="solution" maxlength="200" value="{{ form.solution.value|default:'' }}" placeholder="1-Chlorobutane(1) + Ethanol(2)">
+        </div>
+        <div class="field">
+          <label class="label" for="id_temperature">Температура <span class="unit">, K</span></label>
+          <input class="input input--mono" id="id_temperature" name="temperature" inputmode="decimal" required
+                 value="{{ form.temperature.value|default:'' }}" placeholder="278.15" {% if form.temperature.errors %}aria-invalid="true"{% endif %}>
+          {% for e in form.temperature.errors %}<span class="error-text">{{ e }}</span>{% endfor %}
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label class="label" for="id_points">Экспериментальные точки</label>
+        <textarea class="textarea" id="id_points" name="points" spellcheck="false" {% if form.points.errors %}aria-invalid="true"{% endif %}
+                  placeholder="# x2; GE, Дж/моль&#10;0.0697; 407&#10;0.0960; 523&#10;0.1038; 554">{{ form.points.value|default:'' }}</textarea>
+        <span class="hint">Вставьте два столбца из Excel или введите по одной точке на строку. Разделитель — «;», табуляция, запятая или пробел. Можно начать с заголовка «x2;GE». Строки с «#» считаются комментариями.</span>
+        {% if form.points.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.points.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label class="label" for="id_file">…или CSV-файл</label>
+        <input class="file-input" type="file" id="id_file" name="file" accept=".csv,.txt,text/csv,text/plain">
+        <span class="hint">UTF-8, до 1 МБ. Если файл выбран, он заменяет текст выше.</span>
+        {% if form.file.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.file.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+      </div>
+    </div>
+    <div class="card__foot row row--between">
+      <a class="btn btn--ghost" href="{% url 'dataset_list' %}">Отмена</a>
+      <button class="btn btn--primary" type="submit">Сохранить набор</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>Предпросмотр</h2><span class="small faint" id="preview-summary">нет данных</span></div>
+    <div class="card__body">
+      <div class="chart chart--sm" id="preview-chart" hidden></div>
+      <div class="empty" id="preview-empty" style="padding:40px 12px">
+        <div class="empty__icon">{% include "_icon.html" with name="chart" size=40 %}</div>
+        <p>Вставьте точки или выберите CSV для предпросмотра.</p>
+      </div>
+      <div id="preview-issues" class="alert alert--info" data-min="{{ min_points }}" data-max="{{ max_points }}" aria-live="polite" hidden></div>
+    </div>
+  </section>
+</form>
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/dataset-form.js' %}"></script>{% endblock %}

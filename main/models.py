@@ -1,0 +1,77 @@
+from django.contrib.auth.models import User
+from django.db import models
+from django.utils import timezone
+
+
+class Table(models.Model):
+    """Экспериментальный набор: изотерма G^E(x2) одной бинарной системы."""
+    owner = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE,
+                              related_name="tables")  # null — общий набор, правит только staff
+    title = models.CharField(max_length=200)
+    solution = models.CharField("система", max_length=200, blank=True, default="")
+    temperature = models.FloatField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return self.title
+
+    def xy(self):
+        pts = list(self.points.values_list("x_value", "y_value"))
+        return [p[0] for p in pts], [p[1] for p in pts]
+
+    def can_edit(self, user):
+        return user.is_authenticated and (
+            self.owner_id == user.id
+            or (self.owner_id is None and user.is_staff and user.has_perm("main.delete_table"))
+        )
+
+
+class Point(models.Model):
+    table = models.ForeignKey(Table, on_delete=models.CASCADE, related_name="points")
+    x_value = models.FloatField()  # x2, мольная доля второго компонента
+    y_value = models.FloatField()  # G^E, Дж/моль
+
+    class Meta:
+        ordering = ["x_value", "id"]
+
+    def __str__(self):
+        return f"{self.x_value}; {self.y_value}"
+
+
+class CalculationResult(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    table = models.ForeignKey(Table, null=True, blank=True, on_delete=models.SET_NULL, related_name="results")
+    title = models.TextField()
+    method = models.CharField(max_length=32, blank=True, default="")
+    algorithm = models.CharField(max_length=100)
+    param_a = models.FloatField()
+    param_b = models.FloatField()
+    iterations = models.IntegerField()
+    average_op = models.FloatField(null=True)  # средняя относительная погрешность, %
+    exec_time = models.FloatField()
+    table_data = models.JSONField()  # строки сравнения (thermo.evaluate)
+    metrics = models.JSONField(default=dict)
+    history = models.JSONField(default=dict)  # {"it": [...], "f": [...]}
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.algorithm}: {self.title}"
+
+
+class ReferenceEntry(models.Model):
+    """Общий набор данных НИР: параметры Маргулеса для систем при разных температурах."""
+    system = models.CharField(max_length=200)
+    temperature = models.FloatField()
+    a12 = models.FloatField()
+    a21 = models.FloatField()
+    abs_error = models.FloatField("δ, Дж/моль")
+    rel_error = models.FloatField("Δ, %")
+
+    class Meta:
+        ordering = ["system", "temperature"]

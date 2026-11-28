@@ -1,0 +1,26 @@
+{% if graph %}
+<div class="pressure-plot">
+  <svg class="pressure-curve" viewBox="0 0 580 290" role="img" aria-labelledby="pressure-title">
+    <title id="pressure-title">Давление насыщенного пара по температуре — {{ name }}</title>
+    <g fill="currentColor" font-size="15">
+      <text x="12" y="24">Давление, кПа</text>
+      <text x="54" y="55" text-anchor="end">{{ peak|floatformat:3 }}</text>
+      <text x="54" y="231" text-anchor="end">0</text>
+      <text x="64" y="249" text-anchor="middle">{{ low|floatformat:2 }}</text>
+      <text x="528" y="249" text-anchor="middle">{{ high|floatformat:2 }}</text>
+      <text x="296" y="276" text-anchor="middle">Температура, K</text>
+    </g>
+    <path d="M64 50V226H528" fill="none" stroke="currentColor"/>
+    <polyline points="{% for x,y,t,p in curve %}{{ x }},{{ y }} {% endfor %}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    {% for x,y,t,p in curve %}<circle cx="{{ x }}" cy="{{ y }}" r="4" fill="var(--accent)"><title>{{ t|floatformat:2 }} K · {{ p|floatformat:3 }} кПа</title></circle>{% endfor %}
+  </svg>
+  <div class="chart" id="saturation-chart"></div>
+</div>
+{{ rows|json_script:"pressure-data" }}
+{% else %}
+<div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="Давление по температурам">
+  <table class="table"><thead><tr><th class="num">Температура<span class="column-unit">K</span></th><th class="num">Давление насыщения<span class="column-unit">кПа</span></th></tr></thead>
+  <tbody>{% for t, p in rows %}<tr><td class="num">{{ t|floatformat:2 }}</td><td class="num">{{ p|floatformat:3 }}</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endif %}
+<p class="card__foot small">Martínez и др., <i>J. Chem. Eng. Data</i>, 2001. Таблица 1, столбец b. <a href="https://doi.org/10.1021/je0000874">Открыть публикацию</a></p>

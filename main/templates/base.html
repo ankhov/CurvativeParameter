@@ -1,0 +1,75 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · CurvativeParameter</title>
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23145f8a'/%3E%3Cpath d='M6 24c4-14 8-16 10-16s6 2 10 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#content">Перейти к содержимому</a>
+  <header class="topbar">
+    <div class="container">
+      <a class="brand" href="{% url 'home' %}">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M6 24c4-14 8-16 10-16s6 2 10 16" fill="none" stroke="var(--surface)" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span>CurvativeParameter<small>Термодинамика растворов</small></span>
+      </a>
+      {% with p=request.resolver_match.url_name %}
+      <nav class="nav" aria-label="Основная навигация">
+        {% if user.is_authenticated %}
+          <a href="{% url 'calculate' %}" {% if p == 'calculate' %}aria-current="page"{% endif %}>Расчёт</a>
+          <a href="{% url 'dataset_list' %}" {% if p|slice:":7" == 'dataset' %}aria-current="page"{% endif %}>Наборы данных</a>
+          <a href="{% url 'result_list' %}" {% if p|slice:":6" == 'result' %}aria-current="page"{% endif %}>История</a>
+        {% endif %}
+        <a href="{% url 'reference' %}" {% if p == 'reference' %}aria-current="page"{% endif %}>Справочник</a>
+      </nav>
+      {% endwith %}
+      <div class="topbar__end">
+        <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Переключить тему" title="Переключить тему">
+          <span data-icon-light>{% include "_icon.html" with name="moon" size=18 %}</span>
+          <span data-icon-dark hidden>{% include "_icon.html" with name="sun" size=18 %}</span>
+        </button>
+        {% if user.is_authenticated %}
+          <span class="user-chip">{{ user.username }}</span>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="btn btn--ghost btn--icon" type="submit" aria-label="Выйти" title="Выйти">{% include "_icon.html" with name="logout" size=18 %}</button>
+          </form>
+        {% else %}
+          <a class="btn btn--sm" href="{% url 'login' %}">Войти</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main id="content" tabindex="-1">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container row row--between">
+      <span>CurvativeParameter</span>
+      <a href="{% url 'data_info' %}">Политика конфиденциальности</a>
+    </div>
+  </footer>
+
+  {% if messages %}
+  <div class="toasts" role="status" aria-live="polite">
+    {% for message in messages %}
+      <div class="alert toast {% if message.tags == 'error' %}alert--error{% else %}alert--success{% endif %}">
+        {% if message.tags == 'error' %}{% include "_icon.html" with name="alert" %}{% else %}{% include "_icon.html" with name="check" %}{% endif %}
+        <div class="alert__body">{{ message }}</div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <script type="module" src="{% static 'js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

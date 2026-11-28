@@ -1,0 +1,48 @@
+.catalog-intro, .catalog-detail header { padding: clamp(20px, 4vw, 44px); }
+.catalog-intro {
+  border-radius: 18px;
+  background: radial-gradient(ellipse at top right, #3e6850, transparent 70%), #153b33;
+  color: #f5f8f1;
+}
+.catalog-intro h1, .catalog-detail h1 { font-size: clamp(1.7rem, 3.3vw, 2.75rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.catalog-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.catalog-switch a { padding: 8px 14px; border-radius: 22px; color: inherit; }
+.catalog-intro .catalog-switch a { border: 1px solid #6c897b; }
+.catalog-switch [aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.catalog-intro .catalog-switch [aria-current], .catalog-search .btn { background: #daf0bc; color: #163a2d; }
+.catalog-search { margin-top: 28px; }
+.catalog-search label { display: block; margin-bottom: 8px; }
+.catalog-search div { display: flex; gap: 8px; max-width: 760px; }
+.catalog-search .input, .catalog-search .btn { height: 46px; border-radius: 10px; }
+.catalog-search .input { min-width: 0; font-size: 1rem; }
+.catalog-search .btn:hover { background: #effbdc; }
+.catalog-heading, .catalog-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 28px 0 14px; }
+.catalog-heading h2 { margin-right: auto; }
+.catalog-heading h2 span { color: var(--text-2); font: .95rem var(--font-mono); }
+.catalog-heading svg { vertical-align: middle; }
+.catalog-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 12px; }
+.catalog-grid a, .catalog-empty {
+  height: 100%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px;
+  padding: 18px 20px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; color: var(--text); transition: border-color .24s ease-out, box-shadow .24s ease-out;
+}
+.catalog-grid strong { width: 100%; font-size: 1rem; overflow-wrap: anywhere; }
+.catalog-grid span, .catalog-grid small { color: var(--text-2); font-size: .875rem; }
+.catalog-grid small { margin-left: auto; }
+.catalog-grid a:is(:hover,:focus-visible) { text-decoration: none; border-color: var(--accent); box-shadow: var(--shadow); }
+.catalog-pages { justify-content: center; }
+.catalog-detail { margin: 16px auto 0; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.catalog-detail header { background: var(--surface-2); }
+.catalog-detail header p { color: var(--text-2); margin-bottom: 6px; }
+.catalog-detail .chart-note { padding: 14px 20px; }
+.catalog-intro :focus-visible { outline-color: #ddf5be; }
+.pressure-plot { position: relative; }
+.catalog-detail--pressure-table { max-width: 44rem; margin-inline: 0; }
+.catalog-detail--pressure-table .table { table-layout: fixed; }
+.catalog-detail--pressure-table .table .num { text-align: left; padding-inline: clamp(12px, 3vw, 32px); white-space: normal; }
+.isotherm-temperature { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 16px 20px 0; }
+.isotherm-temperature select { width: auto; }
+.pressure-curve { display: block; width: 100%; height: clamp(250px, 45vw, 400px); }
+.pressure-plot .chart { position: absolute; inset: 0; height: 100%; visibility: hidden; }
+.pressure-plot:has(.js-line) .chart { visibility: visible; }
+.pressure-plot:has(.js-line) .pressure-curve { visibility: hidden; }

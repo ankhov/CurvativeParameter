@@ -1,0 +1,310 @@
+from django.contrib.auth.models import Permission, User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.forms import ValidationError
+from django.test import Client, SimpleTestCase, TestCase
+from django.urls import reverse
+
+from main.forms import parse_points
+from main.models import CalculationResult, Point, ReferenceEntry, Table
+
+from .test_thermo import G, T, X
+
+POINTS_TEXT = "\n".join(f"{x}; {g}" for x, g in zip(X, G))
+
+
+def make_table(owner, title="Хлорбутан + этанол", points=True):
+    table = Table.objects.create(owner=owner, title=title, solution="1-Chlorobutane(1) + Ethanol(2)", temperature=T)
+    if points:
+        Point.objects.bulk_create([Point(table=table, x_value=x, y_value=g) for x, g in zip(X, G)])
+    return table
+
+
+class ParsePointsTests(SimpleTestCase):
+    def test_separators_and_decimal_comma(self):
+        self.assertEqual(parse_points("0,1;100\n0.2\t200\n0.3, 300\n0.4 400"),
+                         [(0.1, 100), (0.2, 200), (0.3, 300), (0.4, 400)])
+
+    def test_header_and_comments_skipped_and_sorted(self):
+        self.assertEqual(parse_points("x2;GE\n# комментарий\n0.6;5\n0.2;3"), [(0.2, 3), (0.6, 5)])
+
+    def test_only_one_header_and_no_missing_columns(self):
+        self.assertEqual(parse_points("\ufeff# опыт\nx₂;G^E, Дж/моль\n0,2;5\n0,6;7"), [(0.2, 5), (0.6, 7)])
+        for bad in ("описание", "x2;GE\nx2;GE", "0.3;;9", "0.3;9;", "\t0.3\t9", "0.3\t9\t"):
+            with self.subTest(line=bad), self.assertRaises(ValidationError):
+                parse_points(bad + "\n0.2;5\n0.6;7")
+
+    def test_errors_report_line_numbers(self):
+        with self.assertRaises(ValidationError) as cm:
+            parse_points("0.1;1\n0.2;abc\n1.5;3")
+        text = " ".join(cm.exception.messages)
+        self.assertIn("Строка 2", text)
+        self.assertIn("Строка 3", text)
+
+    def test_rejects_boundaries_duplicates_and_too_few(self):
+        for bad in ("0;0\n0.5;1\n0.6;2", "0.5;1\n0.5;2", "0.5;1"):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                parse_points(bad)
+
+
+class AccessTests(TestCase):
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", password="pw-alice-123")
+        self.bob = User.objects.create_user("bob", password="pw-bob-123")
+        self.table = make_table(self.alice)
+
+    def test_private_pages_require_login(self):
+        for name in ("calculate", "dataset_list", "result_list", "dataset_create"):
+            with self.subTest(name=name):
+                resp = self.client.get(reverse(name))
+                self.assertEqual(resp.status_code, 302)
+                self.assertIn(reverse("login"), resp["Location"])
+
+    def test_public_pages(self):
+        for name in ("home", "reference", "login", "register"):
+            with self.subTest(name=name):
+                self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_other_users_dataset_is_hidden(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(reverse("dataset_detail", args=[self.table.pk])).status_code, 404)
+        resp = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gauss"})
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(self.client.post(reverse("dataset_delete", args=[self.table.pk])).status_code, 404)
+        self.assertTrue(Table.objects.filter(pk=self.table.pk).exists())
+
+    def test_delete_requires_post(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get(reverse("dataset_delete", args=[self.table.pk])).status_code, 405)
+        self.client.post(reverse("dataset_delete", args=[self.table.pk]))
+        self.assertFalse(Table.objects.filter(pk=self.table.pk).exists())
+        self.assertFalse(Point.objects.exists())  # точки удаляются вместе с набором
+
+    def test_shared_dataset_visible_but_readonly(self):
+        shared = make_table(None, title="Общий")
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(reverse("dataset_detail", args=[shared.pk])).status_code, 200)
+        self.assertEqual(self.client.post(reverse("dataset_delete", args=[shared.pk])).status_code, 404)
+
+    def test_shared_delete_requires_staff_and_permission(self):
+        shared = make_table(None)
+        url = reverse("dataset_delete", args=[shared.pk])
+        self.bob.is_staff = True
+        self.bob.save()
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertTrue(Table.objects.filter(pk=shared.pk).exists())
+        self.bob.user_permissions.add(Permission.objects.get(content_type__app_label="main", codename="delete_table"))
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertFalse(Table.objects.filter(pk=shared.pk).exists())
+
+    def test_foreign_records_remain_private_for_all_roles(self):
+        self.client.force_login(self.alice)
+        self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})
+        result = CalculationResult.objects.get(user=self.alice)
+        make_table(self.bob, title="Другой набор")
+        for staff, admin in [(False, False), (True, False), (True, True)]:
+            self.bob.is_staff, self.bob.is_superuser = staff, admin
+            self.bob.save()
+            self.client.force_login(self.bob)
+            for name in ("home", "calculate", "dataset_list", "result_list"):
+                self.assertNotContains(self.client.get(reverse(name)), self.table.title)
+            for name, args, data in [
+                ("dataset_detail", [self.table.pk], None),
+                ("api_evaluate", [self.table.pk], {"a12": 1, "a21": 1}),
+                ("api_calculate", [], {"dataset": self.table.pk, "method": "gradient"}),
+                ("dataset_delete", [self.table.pk], {}),
+                ("result_detail", [result.pk], None),
+                ("result_export", [result.pk], None),
+                ("result_delete", [result.pk], {}),
+            ]:
+                with self.subTest(staff=staff, admin=admin, route=name):
+                    url = reverse(name, args=args)
+                    response = self.client.get(url) if data is None else self.client.post(url, data)
+                    self.assertNotContains(response, self.table.title, status_code=404)
+            self.assertTrue(Table.objects.filter(pk=self.table.pk).exists())
+            self.assertEqual(list(CalculationResult.objects.values_list("pk", flat=True)), [result.pk])
+
+    def test_csrf_and_logout_invalidate_session(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.alice)
+        for name, args in [("register", []), ("login", []), ("logout", []), ("dataset_create", []),
+                           ("api_evaluate", [self.table.pk]), ("api_calculate", []),
+                           ("dataset_delete", [self.table.pk]), ("result_delete", [1])]:
+            with self.subTest(route=name):
+                self.assertEqual(client.post(reverse(name, args=args)).status_code, 403)
+        self.assertTrue(Table.objects.filter(pk=self.table.pk).exists())
+        client.get(reverse("calculate"))
+        token = client.cookies["csrftoken"].value
+        old_session = client.cookies["sessionid"].value
+        url = reverse("dataset_delete", args=[self.table.pk])
+        self.assertEqual(client.post(url, {"csrfmiddlewaretoken": "invalid"}).status_code, 403)
+        self.assertEqual(client.post(reverse("logout"), {"csrfmiddlewaretoken": token}).status_code, 302)
+        client.cookies["sessionid"] = old_session
+        self.assertRedirects(client.get(reverse("result_list")), "/login/?next=/results/", fetch_redirect_response=False)
+
+    def test_title_is_escaped(self):
+        evil = make_table(self.alice, title="x'); alert(1); ('<b>")
+        self.client.force_login(self.alice)
+        html = self.client.get(reverse("dataset_detail", args=[evil.pk])).content.decode()
+        self.assertNotIn("('<b>", html)
+        self.assertIn("&#x27;); alert(1); (&#x27;&lt;b&gt;", html)
+
+    def test_register_without_email_verification(self):
+        resp = self.client.post(reverse("register"), {"username": "carol", "email": "",
+                                                      "password1": "Strong-pass-42", "password2": "Strong-pass-42"})
+        self.assertRedirects(resp, reverse("home"))
+        self.assertTrue(User.objects.filter(username="carol").exists())
+
+
+class DatasetCreateTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("alice", password="pw")
+        self.client.force_login(self.user)
+
+    def test_create_from_text(self):
+        resp = self.client.post(reverse("dataset_create"), {"title": " Набор ", "temperature": "278.15", "points": POINTS_TEXT})
+        table = Table.objects.get()
+        self.assertRedirects(resp, reverse("dataset_detail", args=[table.pk]))
+        self.assertEqual(table.title, "Набор")
+        self.assertEqual(table.owner, self.user)
+        self.assertEqual(table.points.count(), len(X))
+
+    def test_create_from_csv_file(self):
+        f = SimpleUploadedFile("d.csv", ("x2,GE\n" + "\n".join(f"{x},{g}" for x, g in zip(X, G))).encode("utf-8-sig"))
+        self.client.post(reverse("dataset_create"), {"title": "CSV", "temperature": "278.15", "file": f})
+        self.assertEqual(Table.objects.get().points.count(), len(X))
+
+    def test_invalid_input_keeps_form_and_shows_errors(self):
+        resp = self.client.post(reverse("dataset_create"), {"title": "Плохой", "temperature": "-5", "points": "0.1;1\nоops"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Строка 2")
+        self.assertContains(resp, "Плохой")
+        self.assertFalse(Table.objects.exists())
+
+
+class CalculationApiTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("alice", password="pw")
+        self.client.force_login(self.user)
+        self.table = make_table(self.user)
+
+    def test_single_calculation_is_saved(self):
+        with self.assertNumQueries(5):  # сессия, пользователь, набор, точки, сохранение
+            resp = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})
+        data = resp.json()
+        self.assertEqual(resp.status_code, 200)
+        self.assertAlmostEqual(data["params"]["a12"], 2.4865, places=3)
+        self.assertAlmostEqual(data["params"]["a21"], 1.5065, places=3)
+        self.assertLess(data["metrics"]["mean_rel"], 7)
+        self.assertEqual(len(data["rows"]), len(X) + 2)
+        res = CalculationResult.objects.get(pk=data["result_id"])
+        self.assertEqual((res.table, res.method, res.user), (self.table, "gradient_step", self.user))
+
+        detail = self.client.get(reverse("result_detail", args=[res.pk]))
+        self.assertEqual(detail.status_code, 200)
+        export = self.client.get(reverse("result_export", args=[res.pk]))
+        self.assertEqual(export["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(export.content.decode("utf-8-sig").count("\n"), len(X) + 4)
+
+    def test_compare_runs_all_methods_without_saving(self):
+        data = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "all"}).json()
+        self.assertEqual([r["method"] for r in data["runs"]],
+                         ["gauss", "gauss_step", "gradient", "gradient_step", "annealing"])
+        self.assertFalse(CalculationResult.objects.exists())
+
+    def test_bad_requests_return_json_errors(self):
+        cases = [({"dataset": "", "method": "gauss"}, 400), ({"dataset": self.table.pk, "method": "x"}, 400),
+                 ({"dataset": 999, "method": "gauss"}, 404)]
+        for body, status in cases:
+            with self.subTest(body=body):
+                resp = self.client.post(reverse("api_calculate"), body)
+                self.assertEqual(resp.status_code, status)
+                self.assertIn("error", resp.json())
+        empty = make_table(self.user, points=False)
+        self.assertEqual(self.client.post(reverse("api_calculate"), {"dataset": empty.pk, "method": "gauss"}).status_code, 400)
+
+    def test_evaluate_manual_parameters(self):
+        url = reverse("api_evaluate", args=[self.table.pk])
+        data = self.client.post(url, {"a12": "2.4865", "a21": "1.5065"}).json()
+        self.assertLess(data["metrics"]["mean_rel"], 7)
+        self.assertEqual(len(data["curve"]["x"]), 201)
+        self.assertEqual(self.client.post(url, {"a12": "abc", "a21": "1"}).status_code, 400)
+
+    def test_other_user_cannot_see_result(self):
+        data = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gauss"}).json()
+        other = User.objects.create_user("bob", password="pw")
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("result_detail", args=[data["result_id"]])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("result_delete", args=[data["result_id"]])).status_code, 404)
+
+
+class ReferenceTests(TestCase):
+    def test_catalog_links_when_last_query_parameter_is_removed(self):
+        url = reverse("reference")
+        for params, label in [({"section": "pressure"}, "Энергия смесей"),
+                              ({"q": "этанол"}, "Сбросить поиск"),
+                              ({"system": ReferenceEntry.objects.first().system}, "К результатам поиска")]:
+            with self.subTest(label=label):
+                self.assertContains(self.client.get(url, params), f'<a href="{url}">{label}</a>', html=True)
+
+    def test_catalog_search_and_pagination(self):
+        url = reverse("reference")
+        first = self.client.get(url)
+        self.assertTrue(first.context["page"].has_next())
+        self.assertNotContains(first, "plotly-basic")
+        second = self.client.get(url, {"page": 2})
+        self.assertNotEqual(first.context["page"][0], second.context["page"][0])
+        for query in ("этанол + хлорбутан", "CHLOROBUTANE ethanol"):
+            matches = self.client.get(url, {"q": query}).context["page"]
+            self.assertEqual(matches.paginator.count, 2)
+        self.assertContains(self.client.get(url, {"q": "неизвестное"}), "Совпадений нет")
+        for query in ("1-хлорбутан", "chlorobutane"):
+            page = self.client.get(url, {"q": query, "section": "pressure"}).context["page"]
+            self.assertEqual(page[0]["key"], "chlorobutane")
+
+    def test_pressure_catalog_selects_one_substance(self):
+        url = reverse("reference")
+        for substance, expected in [("chlorobutane", 4.981), ("ethanol", 2.237), ("hexanol", 0.016)]:
+            with self.subTest(substance=substance):
+                response = self.client.get(url, {"section": "pressure", "substance": substance})
+                self.assertEqual(response.context["rows"][0], (278.15, expected))
+                self.assertContains(response, "Давление насыщения")
+                graph = self.client.get(url, {"section": "pressure", "substance": substance, "view": "graph"})
+                self.assertContains(graph, 'id="saturation-chart"')
+                self.assertContains(graph, '<polyline points="64,')
+                curve = graph.content.decode().split('class="pressure-curve"', 1)[1].split("</svg>", 1)[0]
+                self.assertEqual(curve.count("<circle "), len(response.context["rows"]))
+                self.assertNotContains(response, 'id="trend-chart"')
+        self.assertEqual(self.client.get(url, {"section": "pressure", "substance": "missing"}).status_code, 404)
+
+    def test_crosscheck_both_directions(self):
+        self.client.force_login(User.objects.create_user("crosscheck"))
+        url = reverse("api_crosscheck")
+        base = dict(temperature="278,15", p1="4.981", p2="2.237")
+        for mode, points in [("energy", "0.2;0\n0.8;0"), ("pressure", "0.2;4.4322\n0.8;2.7858")]:
+            with self.subTest(mode=mode):
+                data = self.client.post(url, {**base, "mode": mode, "points": points}).json()
+                self.assertAlmostEqual(data["pressure"][0], 4.981)
+                self.assertAlmostEqual(data["pressure"][-1], 2.237)
+                self.assertLess(max(map(abs, data["energy"])), 0.01)
+        self.assertEqual(self.client.post(url, {**base, "mode": "pressure", "points": "0.2;-1\n0.8;2"}).status_code, 400)
+
+    def test_reference_loaded_from_csv_by_migration(self):
+        self.assertEqual(ReferenceEntry.objects.count(), 128)
+        e = ReferenceEntry.objects.get(system="1,4-Dimethylpiperazine(1) + cyclohexane(2)", temperature=273.15)
+        self.assertEqual((e.a12, e.a21, e.abs_error, e.rel_error), (0.433, 0.331, 8, 6.7))
+
+    def test_reference_page_and_export(self):
+        resp = self.client.get(reverse("reference"), {"system": "1-Chlorobutane(1) + Ethanol(2)", "view": "graph"})
+        curves = resp.context["isotherms"]
+        self.assertEqual(len(curves), 10)
+        self.assertEqual(curves[0]["rows"][0], {"x2": 0.0697, "gexp": 407})
+        self.assertEqual(curves[0]["curve"]["y"][0], 0)
+        self.assertEqual(curves[0]["curve"]["y"][-1], 0)
+        self.assertGreater(max(curves[0]["curve"]["y"]), 1000)
+        single = self.client.get(reverse("reference"), {"system": "2-Methyl-1-propanol(1) + n-Hexane(2)", "view": "graph"})
+        self.assertEqual(len(single.context["isotherms"]), 1)
+        self.assertEqual(single.context["isotherms"][0]["rows"], [])
+        self.assertEqual(self.client.get(reverse("reference"), {"system": "нет такой"}).status_code, 404)
+        csv_text = self.client.get(reverse("reference_export")).content.decode("utf-8-sig")
+        self.assertEqual(csv_text.strip().count("\n"), 128)

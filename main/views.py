@@ -1,0 +1,423 @@
+import csv
+import io
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from django.contrib import messages
+from django import forms
+import numpy as np
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Max, Min, Q
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from . import thermo
+from .forms import MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, RegisterForm, parse_points
+from .models import CalculationResult, Point, ReferenceEntry, Table
+from .security import limited_calculation
+
+METHOD_CHOICES = [(key, label) for key, (label, _) in thermo.METHODS.items()]
+
+
+# ---------- общие помощники ----------
+
+def visible_tables(user):
+    return Table.objects.filter(Q(owner=user) | Q(owner__isnull=True))
+
+
+def get_visible_table(user, pk):
+    return get_object_or_404(visible_tables(user), pk=pk)
+
+
+def run_method(table, method, x, g):
+    opt = thermo.optimize(method, x, g, table.temperature)
+    rows, metrics = thermo.evaluate(opt.a12, opt.a21, x, g, table.temperature)
+    return {
+        "method": method,
+        "method_label": thermo.METHODS[method][0],
+        "params": {"a12": opt.a12, "a21": opt.a21},
+        "metrics": metrics,
+        "iterations": opt.iterations,
+        "exec_time": opt.exec_time,
+        "converged": opt.converged,
+        "history": opt.history,
+        "rows": rows,
+        "curve": thermo.model_curve(opt.a12, opt.a21, table.temperature),
+    }
+
+
+def dataset_payload(table, x=None, g=None):
+    if x is None:
+        x, g = table.xy()
+    return {"id": table.id, "title": table.title, "solution": table.solution,
+            "temperature": table.temperature, "x": x, "g": g}
+
+
+def result_payload(res):
+    data = {
+        "result_id": res.id,
+        "method": res.method,
+        "method_label": res.algorithm,
+        "params": {"a12": res.param_a, "a21": res.param_b},
+        "metrics": res.metrics,
+        "iterations": res.iterations,
+        "exec_time": res.exec_time,
+        "converged": True,
+        "history": res.history,
+        "rows": res.table_data,
+        "curve": None,
+        "dataset": None,
+    }
+    if res.table:
+        data["curve"] = thermo.model_curve(res.param_a, res.param_b, res.table.temperature)
+        data["dataset"] = {"id": res.table.id, "title": res.table.title, "temperature": res.table.temperature}
+    return data
+
+
+def json_error(message, status=400):
+    return JsonResponse({"error": message}, status=status)
+
+
+# ---------- страницы ----------
+
+def home(request):
+    context = {"reference_systems": ReferenceEntry.objects.values("system").distinct().count(),
+               "reference": ReferenceEntry.objects.aggregate(n=Count("id"), t_min=Min("temperature"),
+                                                             t_max=Max("temperature")),
+               "methods": METHOD_CHOICES}
+    if request.user.is_authenticated:
+        context["recent_results"] = CalculationResult.objects.filter(user=request.user).select_related("table")[:5]
+        context["dataset_count"] = visible_tables(request.user).count()
+    return render(request, "home.html", context)
+
+
+def data_info(request):
+    return render(request, "data_info.html")
+
+
+# Martínez et al., DOI 10.1021/je0000874, table 1, columns "this work", kPa.
+SATURATION = {
+    # 1-chlorobutane, ethanol, 1-hexanol (kPa)
+    278.15: (4.981, 2.237, .016), 283.15: (6.513, 3.142, .027), 288.15: (8.381, 4.310, .048),
+    293.15: (10.694, 5.856, .072), 298.15: (13.499, 7.871, .105), 303.15: (16.971, 10.475, .163),
+    308.15: (21.050, 13.776, .248), 313.15: (25.878, 17.956, .367), 318.15: (31.589, 23.067, .520),
+    323.15: (38.258, 29.379, .723),
+}
+
+
+@login_required
+def crosscheck(request):
+    dataset = request.GET.get("dataset")
+    table = get_visible_table(request.user, dataset) if dataset and dataset.isdecimal() else None
+    return render(request, "crosscheck.html", {
+        "table": table, "points": "\n".join(f"{x}; {y}" for x, y in zip(*table.xy())) if table else "",
+        "saturation": SATURATION,
+    })
+
+
+@login_required
+@require_POST
+@limited_calculation
+def api_crosscheck(request):
+    mode = request.POST.get("mode")
+    if mode not in ("energy", "pressure"):
+        return json_error("Выберите исходную величину.")
+    try:
+        t, p1, p2 = [float(request.POST.get(k, "").replace(",", ".")) for k in ("temperature", "p1", "p2")]
+        if not all(np.isfinite(v) and v > 0 for v in (t, p1, p2)):
+            raise ValueError
+    except ValueError:
+        return json_error("Введите положительные конечные температуру и давления насыщения.")
+    try:
+        points = parse_points(request.POST.get("points", ""))
+    except forms.ValidationError as exc:
+        return json_error(" ".join(exc.messages).replace("x2; GE", "x₂; значение"))
+    x, y = np.array(points).T
+    if mode == "energy":
+        params = thermo.least_squares(x, y, t)
+    else:
+        if np.any(y <= 0):
+            return json_error("Измеренные давления должны быть положительными.")
+        def objective(a12, a21):
+            return np.mean((thermo.mixture_pressure(a12, a21, x, p1, p2) - y)**2)
+        fit = thermo.gauss_step(objective, max_iter=10000)
+        if not fit.converged:
+            return json_error("Достигнут лимит подбора по давлению. Проверьте единицы и порядок компонентов.")
+        params = (fit.a12, fit.a21)
+    grid = np.linspace(0, 1, 201)
+    pressure = thermo.mixture_pressure(*params, grid, p1, p2)
+    energy = thermo.ge_model(*params, grid, t)
+    if not np.isfinite(energy).all() or not np.isfinite(pressure).all():
+        return json_error("Значения выходят за численный диапазон модели.")
+    fitted = thermo.ge_model(*params, x, t) if mode == "energy" else thermo.mixture_pressure(*params, x, p1, p2)
+    errors = np.abs(fitted - y)
+    return JsonResponse({"rmse": float(np.sqrt(np.mean(errors**2))), "max_error": float(errors.max()),
+                         "worst_x": float(x[np.argmax(errors)]), "p1": p1, "p2": p2,
+                         "mode": mode, "params": params, "x": grid.tolist(), "energy": energy.tolist(),
+                         "pressure": pressure.tolist(), "points": points})
+
+
+@login_required
+def account_data(request):
+    error = ""
+    if request.method == "POST":
+        if request.user.check_password(request.POST.get("password", "")):
+            with transaction.atomic():
+                user = request.user
+                logout(request)
+                user.delete()
+            messages.success(request, "Аккаунт и личные данные удалены из действующей базы.")
+            return redirect("home")
+        error = "Проверьте текущий пароль. Аккаунт сохранён."
+    return render(request, "auth/account_data.html", {"error": error})
+
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect("home")
+    form = RegisterForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        login(request, user)
+        messages.success(request, "Аккаунт создан.")
+        return redirect("home")
+    return render(request, "auth/register.html", {"form": form})
+
+
+@login_required
+def dataset_list(request):
+    tables = visible_tables(request.user).annotate(n_points=Count("points")).select_related("owner")
+    return render(request, "datasets/list.html", {"tables": tables})
+
+
+@login_required
+def dataset_create(request):
+    form = DatasetForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        with transaction.atomic():
+            table = Table.objects.create(owner=request.user, title=d["title"].strip(),
+                                         solution=d["solution"].strip(), temperature=d["temperature"])
+            Point.objects.bulk_create([Point(table=table, x_value=x, y_value=g) for x, g in d["parsed_points"]])
+        messages.success(request, f"Набор «{table.title}» сохранён: {len(d['parsed_points'])} точек.")
+        return redirect("dataset_detail", pk=table.pk)
+    return render(request, "datasets/create.html", {"form": form, "min_points": MIN_POINTS, "max_points": MAX_POINTS})
+
+
+@login_required
+def dataset_detail(request, pk):
+    table = get_visible_table(request.user, pk)
+    results = table.results.filter(user=request.user)[:20]
+    return render(request, "datasets/detail.html", {
+        "table": table, "points": table.points.all(), "results": results,
+        "can_edit": table.can_edit(request.user), "dataset_json": dataset_payload(table),
+        "prefill": {"a12": request.GET.get("a12", ""), "a21": request.GET.get("a21", "")},
+    })
+
+
+@login_required
+@require_POST
+def dataset_delete(request, pk):
+    table = get_visible_table(request.user, pk)
+    if not table.can_edit(request.user):
+        raise Http404
+    title = table.title
+    table.delete()
+    messages.success(request, f"Набор «{title}» удалён.")
+    return redirect("dataset_list")
+
+
+@login_required
+def calculate(request):
+    tables = visible_tables(request.user).annotate(n_points=Count("points"))
+    selected = request.GET.get("dataset")
+    return render(request, "calculate.html", {
+        "tables": tables, "methods": METHOD_CHOICES,
+        "selected": int(selected) if selected and selected.isdigit() else None,
+    })
+
+
+@login_required
+def result_list(request):
+    results = CalculationResult.objects.filter(user=request.user).select_related("table")
+    method = request.GET.get("method", "")
+    if method:
+        results = results.filter(method=method)
+    return render(request, "results/list.html",
+                  {"results": results, "methods": METHOD_CHOICES, "method": method})
+
+
+@login_required
+def result_detail(request, pk):
+    res = get_object_or_404(CalculationResult.objects.select_related("table"), pk=pk, user=request.user)
+    return render(request, "results/detail.html", {"result": res, "result_json": result_payload(res)})
+
+
+@login_required
+@require_POST
+def result_delete(request, pk):
+    get_object_or_404(CalculationResult, pk=pk, user=request.user).delete()
+    messages.success(request, "Результат удалён.")
+    return redirect("result_list")
+
+
+@login_required
+def result_export(request, pk):
+    res = get_object_or_404(CalculationResult, pk=pk, user=request.user)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["# " + res.title, csv_text(res.algorithm), f"A12={res.param_a}", f"A21={res.param_b}"])
+    w.writerow(["x2", "GE_exp, J/mol", "GE_mod, J/mol", "abs_error, J/mol", "rel_error, %", "boundary"])
+    for r in res.table_data:
+        w.writerow([r["x2"], r["gexp"], r["gmod"], "" if r["abs"] is None else r["abs"],
+                    "" if r["rel"] is None else r["rel"], int(bool(r.get("boundary")))])
+    return csv_response(buf.getvalue(), f"result-{res.pk}.csv")
+
+
+SUBSTANCES = {"chlorobutane": ("1-хлорбутан", 0), "ethanol": ("Этанол", 1), "hexanol": ("1-гексанол", 2)}
+COMPONENT_NAMES = {
+    "1-хлорбутан": "1-chlorobutane", "этанол": "ethanol", "1-гексанол": "1-hexanol",
+    "1-бутанол": "1-butanol", "2-бутанол": "2-butanol", "1-бромбутан": "1-bromobutane",
+    "циклогексан": "cyclohexane", "ацетонитрил": "acetonitrile", "бутаннитрил": "butanenitrile",
+    "2-метил-1-пропанол": "2-methyl-1-propanol", "2-метил-2-пропанол": "2-methyl-2-propanol",
+    "1,4-диметилпиперазин": "1,4-dimethylpiperazine", "н-гексан": "n-hexane", "н-гептан": "n-heptane",
+    "тетраметил-1,3-бутандиамин": "tetramethyl-1,3-butanediamine",
+    "3-диэтиламинопропиламин": "3-diethylaminopropylamine", "2-диэтиламиноэтиламин": "2-diethylaminoethylamine",
+}
+
+
+@lru_cache(maxsize=1)
+def reference_points():
+    return json.loads((Path(__file__).parent / "data/reference_points.json").read_text(encoding="utf-8"))
+
+
+def reference(request):
+    pressure = request.GET.get("section") == "pressure"
+    selected = request.GET.get("substance" if pressure else "system")
+    query = request.GET.get("q", "").strip()[:200]
+    context = {"pressure": pressure, "selected": selected, "query": query,
+               "graph": request.GET.get("view") == "graph"}
+    if selected:
+        if pressure:
+            if selected not in SUBSTANCES:
+                raise Http404
+            name, column = SUBSTANCES[selected]
+            rows = sorted((t, v[column]) for t, v in SATURATION.items())
+            context.update(name=name, rows=rows)
+            if context["graph"]:
+                low, high = rows[0][0], rows[-1][0]
+                peak = max(p for _, p in rows)
+                context.update(low=low, high=high, peak=peak, curve=[
+                    (round(64 + 464 * (t - low) / (high - low or 1)),
+                     round(226 - 176 * p / (peak or 1)), t, p) for t, p in rows
+                ])
+        else:
+            entries = list(ReferenceEntry.objects.filter(system=selected))
+            if not entries:
+                raise Http404
+            context.update(name=selected, entries=entries)
+            if context["graph"]:
+                points = reference_points().get(selected, {})
+                context["isotherms"] = [
+                    {"curve": thermo.model_curve(e.a12, e.a21, e.temperature),
+                     "rows": [{"x2": x, "gexp": g} for x, g in points.get(str(e.temperature), [])]}
+                    for e in entries
+                ]
+    else:
+        words = dict.fromkeys(query.casefold().replace("+", " ").split())
+        if pressure:
+            matches = []
+            for key, (name, _) in SUBSTANCES.items():
+                names = f"{name.casefold()} {key} {COMPONENT_NAMES.get(name.casefold(), '')}"
+                if all(word in names for word in words):
+                    matches.append({"system": name, "key": key, "n": len(SATURATION),
+                                    "t_min": min(SATURATION), "t_max": max(SATURATION)})
+        else:
+            records = ReferenceEntry.objects.all()
+            for word in words:
+                condition = Q(system__icontains=word)
+                for russian, english in COMPONENT_NAMES.items():
+                    if word in russian:
+                        condition |= Q(system__icontains=english)
+                records = records.filter(condition)
+            matches = records.values("system").annotate(n=Count("id"), t_min=Min("temperature"),
+                                                        t_max=Max("temperature")).order_by("system")
+        context["page"] = Paginator(matches, 12).get_page(request.GET.get("page"))
+    return render(request, "reference.html", context)
+
+
+def reference_export(request):
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["System", "Temperature", "A12", "A21", "OA", "AA"])
+    for e in ReferenceEntry.objects.all():
+        w.writerow([csv_text(e.system), e.temperature, e.a12, e.a21, e.abs_error, e.rel_error])
+    return csv_response(buf.getvalue(), "reference.csv")
+
+
+def csv_text(value):
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+        return "'" + value
+    return value
+
+
+def csv_response(text, filename):
+    resp = HttpResponse("﻿" + text, content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return resp
+
+
+# ---------- JSON API ----------
+
+@login_required
+@require_POST
+@limited_calculation
+def api_calculate(request):
+    pk, method = request.POST.get("dataset", ""), request.POST.get("method", "")
+    if not pk.isdigit():
+        return json_error("Выберите набор данных.")
+    table = visible_tables(request.user).filter(pk=pk).first()
+    if table is None:
+        return json_error("Набор данных не найден.", 404)
+    x, g = table.xy()
+    if len(x) < 2:
+        return json_error("В наборе меньше двух точек — расчёт невозможен.")
+    dataset = dataset_payload(table, x, g)
+
+    if method == "all":
+        runs = [run_method(table, key, x, g) for key in thermo.METHODS]
+        return JsonResponse({"mode": "compare", "dataset": dataset, "runs": runs})
+    if method not in thermo.METHODS:
+        return json_error("Выберите метод оптимизации.")
+
+    data = run_method(table, method, x, g)
+    res = CalculationResult.objects.create(
+        user=request.user, table=table, title=table.title, method=method, algorithm=data["method_label"],
+        param_a=data["params"]["a12"], param_b=data["params"]["a21"], iterations=data["iterations"],
+        average_op=data["metrics"]["mean_rel"], exec_time=data["exec_time"], table_data=data["rows"],
+        metrics=data["metrics"], history=data["history"],
+    )
+    data.update({"mode": "single", "result_id": res.id, "dataset": dataset})
+    return JsonResponse(data)
+
+
+@login_required
+@require_POST
+@limited_calculation
+def api_evaluate(request, pk):
+    table = visible_tables(request.user).filter(pk=pk).first()
+    if table is None:
+        return json_error("Набор данных не найден.", 404)
+    form = EvaluateForm(request.POST)
+    if not form.is_valid():
+        return json_error("Параметры A12 и A21 должны быть числами от −50 до 50.")
+    a12, a21 = form.cleaned_data["a12"], form.cleaned_data["a21"]
+    x, g = table.xy()
+    rows, metrics = thermo.evaluate(a12, a21, x, g, table.temperature)
+    return JsonResponse({"params": {"a12": a12, "a21": a21}, "rows": rows, "metrics": metrics,
+                         "curve": thermo.model_curve(a12, a21, table.temperature)})

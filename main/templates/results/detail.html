@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ result.algorithm }} — {{ result.title }}{% endblock %}
+{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <nav class="breadcrumbs"><a href="{% url 'result_list' %}">История</a> / расчёт №{{ result.pk }}</nav>
+    <h1>{{ result.title }}</h1>
+    <p class="lead">{{ result.created_at|date:"d.m.Y, H:i" }}{% if not result.table %} · исходный набор удалён{% endif %}</p>
+  </div>
+  <form method="post" action="{% url 'result_delete' result.pk %}" data-confirm="Удалить этот результат из истории?">
+    {% csrf_token %}
+    <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} Удалить</button>
+  </form>
+</div>
+
+<div id="result-view"></div>
+{{ result_json|json_script:"result-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'js/result-detail.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,34 @@
+from django.contrib.auth import views as auth_views
+from django.urls import path
+
+from . import views
+from .forms import LoginForm
+
+urlpatterns = [
+    path("crosscheck/", views.crosscheck, name="crosscheck"),
+    path("api/crosscheck/", views.api_crosscheck, name="api_crosscheck"),
+    path("account/data/", views.account_data, name="account_data"),
+    path("data-info/", views.data_info, name="data_info"),
+    path("", views.home, name="home"),
+    path("register/", views.register, name="register"),
+    path("login/", auth_views.LoginView.as_view(template_name="auth/login.html", authentication_form=LoginForm,
+                                                redirect_authenticated_user=True), name="login"),
+    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+
+    path("datasets/", views.dataset_list, name="dataset_list"),
+    path("datasets/new/", views.dataset_create, name="dataset_create"),
+    path("datasets/<int:pk>/", views.dataset_detail, name="dataset_detail"),
+    path("datasets/<int:pk>/delete/", views.dataset_delete, name="dataset_delete"),
+
+    path("calculate/", views.calculate, name="calculate"),
+    path("results/", views.result_list, name="result_list"),
+    path("results/<int:pk>/", views.result_detail, name="result_detail"),
+    path("results/<int:pk>/delete/", views.result_delete, name="result_delete"),
+    path("results/<int:pk>/export.csv", views.result_export, name="result_export"),
+
+    path("reference/", views.reference, name="reference"),
+    path("reference/export.csv", views.reference_export, name="reference_export"),
+
+    path("api/calculate/", views.api_calculate, name="api_calculate"),
+    path("api/datasets/<int:pk>/evaluate/", views.api_evaluate, name="api_evaluate"),
+]

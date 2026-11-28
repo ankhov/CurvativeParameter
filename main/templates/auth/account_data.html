@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Мои данные{% endblock %}
+{% block content %}
+<section class="card"><div class="card__body stack">
+  <h1>Мои данные</h1>
+  <p>Имя пользователя: {{ user.username }}. Дата регистрации: {{ user.date_joined|date:"d.m.Y" }}.</p>
+  {% if user.email %}<p>Сохранённая электронная почта: {{ user.email }}</p>{% endif %}
+  <p><a href="{% url 'dataset_list' %}">Открыть наборы данных</a> · <a href="{% url 'result_list' %}">Посмотреть историю и скачать результаты</a></p>
+  <h2>Удалить аккаунт</h2>
+  <p>Аккаунт, ваши личные наборы, точки и история будут удалены из действующей базы. Перед удалением сохраните нужные результаты.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
+    <label class="label" for="password">Подтвердите удаление текущим паролем</label>
+    <input type="password" class="input" id="password" name="password" autocomplete="current-password" required>
+    <button type="submit" class="btn btn--danger">Удалить мой аккаунт и данные</button>
+  </form>
+</div></section>
+{% endblock %}
