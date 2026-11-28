@@ -1,0 +1,4 @@
+-r requirements.txt
+gunicorn==23.0.0
+whitenoise==6.9.0
+packaging==24.2

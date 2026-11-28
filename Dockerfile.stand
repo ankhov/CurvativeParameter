@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY requirements.txt requirements-stand.txt ./
+RUN pip install --no-cache-dir -r requirements-stand.txt
+COPY main main
+COPY website website
+COPY static static
+COPY tools/copy_database.py tools/
+COPY manage.py .
+RUN python manage.py collectstatic --noinput
+CMD ["sh", "-ec", "python manage.py migrate --noinput && exec gunicorn website.wsgi:application --bind 0.0.0.0:8443 --workers 1 --threads 4 --certfile /run/tls/cert.pem --keyfile /run/tls/key.pem --forwarded-allow-ips=''"]

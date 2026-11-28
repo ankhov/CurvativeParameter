@@ -1,0 +1,21 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.stand
+    ports:
+      - "127.0.0.1:8443:8443"
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_STAND_STATIC: "1"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-0}
+      DJANGO_DB_PATH: /data/stand.sqlite3
+      LOGIN_PER_MINUTE: ${LOGIN_PER_MINUTE:-20}
+      CALCULATIONS_PER_MINUTE: ${CALCULATIONS_PER_MINUTE:-60}
+    volumes:
+      - standdata:/data
+      - ${STAND_TLS_DIR:?Set STAND_TLS_DIR}:/run/tls:ro
+volumes:
+  standdata:
