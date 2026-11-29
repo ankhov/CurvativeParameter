@@ -40,8 +40,14 @@
 .catalog-detail--pressure-table { max-width: 44rem; margin-inline: 0; }
 .catalog-detail--pressure-table .table { table-layout: fixed; }
 .catalog-detail--pressure-table .table .num { text-align: left; padding-inline: clamp(12px, 3vw, 32px); white-space: normal; }
-.isotherm-temperature { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 16px 20px 0; }
+.isotherm-temperature { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px 0; }
 .isotherm-temperature select { width: auto; }
+#isotherm-summary caption { padding: .75rem 1rem; text-align: left; font-weight: 600; color: var(--text); }
+#isotherm-summary .difference { background: var(--accent-soft); }
+@media (max-width: 540px) {
+  .isotherm-temperature .field { flex: 1 1 9rem; }
+  #isotherm-summary .table :is(th, td) { padding: .55rem .4rem; }
+}
 .pressure-curve { display: block; width: 100%; height: clamp(250px, 45vw, 400px); }
 .pressure-plot .chart { position: absolute; inset: 0; height: 100%; visibility: hidden; }
 .pressure-plot:has(.js-line) .chart { visibility: visible; }

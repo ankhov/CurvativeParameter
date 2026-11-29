@@ -394,7 +394,8 @@ def reference(request):
                 e.has_measurements = str(e.temperature) in points
             if context["graph"]:
                 context["isotherms"] = [
-                    {"curve": thermo.model_curve(e.a12, e.a21, e.temperature),
+                    {"temperature": e.temperature, "a12": e.a12, "a21": e.a21,
+                     "curve": thermo.model_curve(e.a12, e.a21, e.temperature),
                      "rows": [{"x2": x, "gexp": g} for x, g in points.get(str(e.temperature), [])]}
                     for e in entries
                 ]

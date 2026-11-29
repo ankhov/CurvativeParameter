@@ -103,6 +103,27 @@ export function pointsChart(el, rows, curve = null, curveName = "Модель М
   }));
 }
 
+export function referenceChart(el, series) {
+  draw(el, () => {
+    const data = [boundaryTrace()];
+    series.forEach(({ temperature, curve, rows }, index) => {
+      const label = temperature.toLocaleString("ru-RU") + " K";
+      const color = css(index ? "--m-gauss_step" : "--accent");
+      const line = curveTrace(curve, "Модель · " + label, color);
+      line.line.dash = index ? "dash" : "solid";
+      data.push(line);
+      if (rows.length) {
+        const points = experimentTrace(rows, "Точки · " + label);
+        points.marker.color = color;
+        points.marker.symbol = index ? "diamond" : "circle";
+        points.hovertemplate = "x₂ = %{x:.4f}<br>Gᴱ = %{y:.1f} Дж/моль<extra>" + label + "</extra>";
+        data.push(points);
+      }
+    });
+    return { data, layout: { xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(GE) } };
+  });
+}
+
 export function crossChart(el, result, quantity) {
   const measured = result.mode === quantity;
   draw(el, () => ({

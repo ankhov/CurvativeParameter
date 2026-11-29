@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{% if selected %}{{ name }} · {% endif %}Справочник{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{% static 'css/reference.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/reference.css' %}?v=4">
 {% if selected and graph %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endif %}
 {% endblock %}
 {% block content %}
@@ -57,14 +57,28 @@
     {% include "_pressure_catalog.html" %}
   {% elif graph %}
     <div class="isotherm-temperature">
-      <label for="model-temperature">Температура изотермы</label>
+      <div class="field"><label for="model-temperature">Основная изотерма</label>
       <select class="select" id="model-temperature"{% if entries|length == 1 %} disabled{% endif %}>
         {% for e in entries %}<option value="{{ forloop.counter0 }}" {% if e.has_measurements %}data-fit-url="{% url 'quick_fit' %}?series={{ e.pk }}"{% endif %}>{{ e.temperature|floatformat:2 }} K</option>{% endfor %}
-      </select>
-      <a class="btn btn--sm" id="reference-fit" {% if entries.0.has_measurements %}href="{% url 'quick_fit' %}?series={{ entries.0.pk }}"{% else %}hidden{% endif %}>Подобрать по исходным точкам</a>
+      </select></div>
+      {% if entries|length > 1 %}
+      <div class="field"><label for="compare-temperature">Сравнить с изотермой</label>
+        <select class="select" id="compare-temperature">
+          <option value="">Без сравнения</option>
+          {% for e in entries %}<option value="{{ forloop.counter0 }}">{{ e.temperature|floatformat:2 }} K</option>{% endfor %}
+        </select></div>
+      {% endif %}
+      <a class="btn btn--sm" id="reference-fit" {% if entries.0.has_measurements %}href="{% url 'quick_fit' %}?series={{ entries.0.pk }}"{% else %}hidden{% endif %}>Подобрать по точкам основной изотермы</a>
     </div>
     <div class="chart" id="energy-model"></div>
     <p class="chart-note">x₂ — мольная доля второго вещества в названии смеси.</p>
+    <div class="table-wrap" id="isotherm-summary" hidden>
+      <table class="table"><caption>Параметры выбранных изотерм</caption>
+        <thead><tr><th scope="col">Температура, K</th><th scope="col" class="num">A₁₂</th><th scope="col" class="num">A₂₁</th><th scope="col" class="num">Точек в архиве</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <noscript><p class="chart-note">Для графика нужен JavaScript. Параметры всех температур доступны во вкладке «Таблица».</p></noscript>
     {{ isotherms|json_script:"isotherms" }}
   {% else %}
     <div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="Параметры Маргулеса">
@@ -75,4 +89,4 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if selected and graph %}<script type="module" src="{% static 'js/reference.js' %}?v=3"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if selected and graph %}<script type="module" src="{% static 'js/reference.js' %}?v=4"></script>{% endif %}{% endblock %}

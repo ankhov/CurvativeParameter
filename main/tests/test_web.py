@@ -298,12 +298,17 @@ class ReferenceTests(TestCase):
         resp = self.client.get(reverse("reference"), {"system": "1-Chlorobutane(1) + Ethanol(2)", "view": "graph"})
         curves = resp.context["isotherms"]
         self.assertEqual(len(curves), 10)
+        self.assertContains(resp, 'id="compare-temperature"')
+        for curve, entry in zip(curves, resp.context["entries"]):
+            self.assertEqual((curve["temperature"], curve["a12"], curve["a21"]),
+                             (entry.temperature, entry.a12, entry.a21))
         self.assertEqual(curves[0]["rows"][0], {"x2": 0.0697, "gexp": 407})
         self.assertEqual(curves[0]["curve"]["y"][0], 0)
         self.assertEqual(curves[0]["curve"]["y"][-1], 0)
         self.assertGreater(max(curves[0]["curve"]["y"]), 1000)
         single = self.client.get(reverse("reference"), {"system": "2-Methyl-1-propanol(1) + n-Hexane(2)", "view": "graph"})
         self.assertEqual(len(single.context["isotherms"]), 1)
+        self.assertNotContains(single, 'id="compare-temperature"')
         self.assertEqual(single.context["isotherms"][0]["rows"], [])
         self.assertEqual(self.client.get(reverse("reference"), {"system": "нет такой"}).status_code, 404)
         csv_text = self.client.get(reverse("reference_export")).content.decode("utf-8-sig")
