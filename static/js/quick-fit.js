@@ -25,6 +25,23 @@ if (window.Plotly) {
   });
   show("curve");
 }
+const transfer = document.getElementById("transfer-fit");
+const note = document.getElementById("transfer-note");
+transfer.hidden = note.hidden = false;
+transfer.addEventListener("click", () => {
+  const fields = transfer.form.elements;
+  try {
+    sessionStorage.setItem("quick-fit-dataset", JSON.stringify({
+      solution: fields.solution.value, temperature: fields.temperature.value, points: fields.points.value,
+    }));
+  } catch {
+    note.textContent = "Браузер запретил временное хранение. Исходные точки можно скопировать из формы на этой странице.";
+    return;
+  }
+  location.assign(transfer.dataset.url);
+});
 document.getElementById("quick-form").addEventListener("input", () => {
   document.getElementById("fit-edited").hidden = false;
+  transfer.disabled = true;
+  note.textContent = "Чтобы перенести изменённые данные, сначала обновите подбор.";
 });

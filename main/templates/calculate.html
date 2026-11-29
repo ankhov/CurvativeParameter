@@ -42,7 +42,7 @@
         <legend class="label" style="margin-bottom:8px">Метод оптимизации</legend>
         {% for key, label in methods %}
           <label class="choice">
-            <input type="radio" name="method" value="{{ key }}" {% if forloop.counter == 4 %}checked{% endif %}>
+            <input type="radio" name="method" value="{{ key }}" {% if key == "gradient_step" and not compare_methods %}checked{% endif %}>
             <span class="choice__dot" style="--swatch: var(--m-{{ key }})"></span>
             <span class="choice__title">{{ label }}</span>
             <span class="choice__desc">
@@ -55,7 +55,7 @@
           </label>
         {% endfor %}
         <label class="choice choice--compare">
-          <input type="radio" name="method" value="all">
+          <input type="radio" name="method" value="all" {% if compare_methods %}checked{% endif %}>
           <span class="choice__dot" style="--swatch: conic-gradient(var(--m-gauss) 0 20%, var(--m-gauss_step) 0 40%, var(--m-gradient) 0 60%, var(--m-gradient_step) 0 80%, var(--m-annealing) 0)"></span>
           <span class="choice__title">Сравнить все методы</span>
           <span class="choice__desc">Пять расчётов на одних данных, без сохранения</span>

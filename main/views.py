@@ -14,6 +14,8 @@ from django.db import transaction
 from django.db.models import Count, Max, Min, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 
@@ -182,15 +184,20 @@ def account_data(request):
 
 
 def register(request):
+    destination = request.POST.get("next", request.GET.get("next", ""))
+    if not destination.startswith("/") or not url_has_allowed_host_and_scheme(
+        destination, {request.get_host()}, require_https=request.is_secure()
+    ):
+        destination = ""
     if request.user.is_authenticated:
-        return redirect("home")
+        return redirect(destination or "home")
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
         messages.success(request, "Аккаунт создан.")
-        return redirect("home")
-    return render(request, "auth/register.html", {"form": form})
+        return redirect(destination or "home")
+    return render(request, "auth/register.html", {"form": form, "next": destination})
 
 
 @login_required
@@ -209,8 +216,11 @@ def dataset_create(request):
                                          solution=d["solution"].strip(), temperature=d["temperature"])
             Point.objects.bulk_create([Point(table=table, x_value=x, y_value=g) for x, g in d["parsed_points"]])
         messages.success(request, f"Набор «{table.title}» сохранён: {len(d['parsed_points'])} точек.")
+        if request.POST.get("after_save") == "compare":
+            return redirect(f"{reverse('calculate')}?dataset={table.pk}&method=all")
         return redirect("dataset_detail", pk=table.pk)
-    return render(request, "datasets/create.html", {"form": form, "min_points": MIN_POINTS, "max_points": MAX_POINTS})
+    return render(request, "datasets/create.html", {"form": form, "min_points": MIN_POINTS, "max_points": MAX_POINTS,
+                  "from_quick_fit": request.GET.get("from") == "quick-fit"})
 
 
 @login_required
@@ -242,6 +252,7 @@ def calculate(request):
     selected = request.GET.get("dataset")
     return render(request, "calculate.html", {
         "tables": tables, "methods": METHOD_CHOICES,
+        "compare_methods": request.GET.get("method") == "all",
         "selected": int(selected) if selected and selected.isdigit() else None,
     })
 

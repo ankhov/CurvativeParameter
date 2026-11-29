@@ -57,11 +57,13 @@
           <tbody>{% for r in plot.rows %}<tr><td>{{ r.x2|floatformat:"-5" }}</td><td class="num">{{ r.gexp|floatformat:"-2" }}</td><td class="num">{{ r.gmod|floatformat:2 }}</td><td class="num">{{ r.abs|floatformat:2 }}</td><td class="num">{{ r.rel|floatformat:2|default:"—" }}</td></tr>{% endfor %}</tbody></table>
         </div><p class="hint">Энергия и абсолютные отклонения указаны в Дж/моль. При Gᴱ = 0 относительная погрешность не определена.</p>
       </details>
-      <form method="post" action="{% url 'quick_fit' %}" class="fit-export">
+      <form method="post" action="{% url 'quick_fit' %}" class="fit-export row">
         {% csrf_token %}<input type="hidden" name="temperature" value="{{ temperature|unlocalize }}"><input type="hidden" name="solution" value="{{ system }}">
         <textarea name="points" hidden>{{ points_text }}</textarea>
         <button class="btn" name="output" value="csv">{% include "_icon.html" with name="download" %} Скачать результат CSV</button>
+        <button class="btn btn--primary" type="button" id="transfer-fit" data-url="{% url 'dataset_create' %}?from=quick-fit" aria-describedby="transfer-note" hidden>Перенести в личный набор</button>
       </form>
+      <p id="transfer-note" class="hint" role="status" hidden>{% if not user.is_authenticated %}Войдите или зарегистрируйтесь после переноса. {% endif %}Точки останутся в этой вкладке до открытия формы. Вы сможете проверить их перед сохранением.</p>
       <details class="fit-table"><summary>Формула и обозначения</summary>
         <p>Gᴱ = RT · x₁x₂ · (x₁A₁₂ + x₂A₂₁), где x₁ = 1 − x₂. Оба параметра безразмерны и относятся к указанному порядку компонентов. Подбор минимизирует сумму квадратов отклонений Gᴱ по введённым точкам при одной температуре.</p></details>
     </div>

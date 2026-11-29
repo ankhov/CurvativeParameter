@@ -2,6 +2,7 @@ import csv
 import io
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
@@ -9,6 +10,33 @@ from main.models import CalculationResult, ReferenceEntry, Table
 
 
 class QuickFitTests(TestCase):
+    def test_continue_through_registration_and_compare_saved_measurements(self):
+        import_url = reverse("dataset_create") + "?from=quick-fit"
+        login_page = self.client.get(import_url, follow=True)
+        self.assertEqual(login_page.context["next"], import_url)
+        self.assertContains(login_page, "Зарегистрироваться")
+        registered = self.client.post(reverse("register"), {
+            "username": "test-researcher", "password1": "Test-project-613!", "password2": "Test-project-613!",
+            "next": import_url,
+        }, follow=True)
+        self.assertContains(registered, "data-from-quick-fit")
+        self.assertFalse(Table.objects.exists())
+        body = {"temperature": "298.15003456789", "points": "0.21234567890123;30.1234567890123\n0.8;2",
+                "solution": "A + B", "after_save": "compare"}
+        self.assertContains(self.client.post(import_url, body), "Сохранить и сравнить методы")
+        saved = self.client.post(import_url, {**body, "title": "Повтор опыта"}, follow=True)
+        dataset = Table.objects.get()
+        self.assertEqual(dataset.owner, User.objects.get(username="test-researcher"))
+        self.assertEqual(dataset.temperature, 298.15003456789)
+        self.assertEqual(dataset.xy(), ([0.21234567890123, 0.8], [30.1234567890123, 2.0]))
+        self.assertEqual(saved.context["selected"], dataset.pk)
+        self.assertTrue(saved.context["compare_methods"])
+        self.assertFalse(CalculationResult.objects.exists())
+
+    def test_registration_uses_local_return_path(self):
+        page = self.client.get(reverse("register"), {"next": "https://example.org/"})
+        self.assertEqual(page.context["next"], "")
+
     def test_reference_example_and_series_selection(self):
         url = reverse("quick_fit")
         demo = self.client.get(url)

@@ -13,7 +13,7 @@
         <button class="btn btn--primary btn--block" type="submit" style="margin-top:22px">Войти</button>
       </form>
     </div>
-    <div class="card__foot small muted">Нет аккаунта? <a href="{% url 'register' %}">Зарегистрироваться</a></div>
+    <div class="card__foot small muted">Нет аккаунта? <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Зарегистрироваться</a></div>
   </section>
 </div>
 {% endblock %}

@@ -12,11 +12,12 @@
   </div>
 </div>
 
-<form method="post" enctype="multipart/form-data" novalidate class="grid grid--2">
+<form method="post" enctype="multipart/form-data" novalidate class="grid grid--2"{% if from_quick_fit and not form.is_bound %} data-from-quick-fit{% endif %}>
   {% csrf_token %}
   <section class="card">
     <div class="card__head"><h2>Параметры</h2></div>
     <div class="card__body">
+      {% if from_quick_fit %}<p class="hint" id="transfer-status" role="status">{% if form.is_bound %}Проверьте поля перед сохранением.{% endif %}</p>{% endif %}
       {% if form.non_field_errors %}<div class="alert alert--error" style="margin-bottom:16px">{{ form.non_field_errors }}</div>{% endif %}
 
       <div class="field">
@@ -56,7 +57,8 @@
     </div>
     <div class="card__foot row row--between">
       <a class="btn btn--ghost" href="{% url 'dataset_list' %}">Отмена</a>
-      <button class="btn btn--primary" type="submit">Сохранить набор</button>
+      <button class="btn {% if not from_quick_fit %}btn--primary{% endif %}" type="submit">Сохранить набор</button>
+      {% if from_quick_fit %}<button class="btn btn--primary" name="after_save" value="compare" type="submit">Сохранить и сравнить методы</button>{% endif %}
     </div>
   </section>
 

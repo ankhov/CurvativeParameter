@@ -10,10 +10,11 @@
       <form method="post" novalidate>
         <p class="small"><a href="{% url 'data_info' %}">Политика конфиденциальности</a></p>
         {% include "auth/_form.html" %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         <button class="btn btn--primary btn--block" type="submit" style="margin-top:22px">Создать аккаунт</button>
       </form>
     </div>
-    <div class="card__foot small muted">Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></div>
+    <div class="card__foot small muted">Уже есть аккаунт? <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Войти</a></div>
   </section>
 </div>
 {% endblock %}

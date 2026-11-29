@@ -82,4 +82,23 @@ async function updateSource() {
   if (fileInput.files[0] === f) update(text);
 }
 fileInput.addEventListener("change", updateSource);
+if (textarea.form.hasAttribute("data-from-quick-fit")) {
+  const status = document.getElementById("transfer-status");
+  status.textContent = "Точек для переноса в этой вкладке нет. Вставьте измерения или вернитесь к быстрому подбору.";
+  try {
+    const draft = JSON.parse(sessionStorage.getItem("quick-fit-dataset"));
+    if (draft && typeof draft.points === "string" && typeof draft.solution === "string" && typeof draft.temperature === "string") {
+      const fields = textarea.form.elements;
+      fields.solution.value = draft.solution;
+      fields.temperature.value = draft.temperature;
+      fields.title.value = (draft.solution || "Изотерма") + " · " + draft.temperature + " K";
+      fields.title.value = fields.title.value.slice(0, fields.title.maxLength);
+      textarea.value = draft.points;
+      status.textContent = "Изотерма перенесена из быстрого подбора. Проверьте название и точки перед сохранением.";
+    }
+    sessionStorage.removeItem("quick-fit-dataset");
+  } catch {
+    status.textContent = "Не удалось прочитать точки из вкладки. Их можно вставить в форму вручную.";
+  }
+}
 window.addEventListener("load", updateSource);
