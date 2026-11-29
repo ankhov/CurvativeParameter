@@ -58,6 +58,14 @@ class ModelTests(SimpleTestCase):
 
 
 class ConvergenceTests(SimpleTestCase):
+    def test_adaptive_gradient_recovers_minimum_with_nonzero_residuals(self):
+        x = [0.21234567890123, 0.5, 0.8]
+        g = [320.1234567890123, 500, 320]
+        t = 298.15003456789
+        result = thermo.optimize("gradient_step", x, g, t, max_iter=1000)
+        self.assertTrue(result.converged)
+        np.testing.assert_allclose([result.a12, result.a21], thermo.least_squares(x, g, t), rtol=1e-8)
+
     def test_all_methods_reach_least_squares_optimum_on_real_data(self):
         exact = thermo.least_squares(X, G, T)
         f = thermo.Objective(X, G, T)

@@ -172,9 +172,12 @@ def gradient_step(f, start=(1.0, 1.0), alpha=None, grow=1.05, shrink=0.5,
         if np.linalg.norm(grad) <= rtol * g0:
             return OptResult(p[0], p[1], it - 1, history=history)
         trial = p - alpha * grad
-        val = f(*trial)
-        if val < cur:
-            p, cur = trial, val
+        # For quadratic MSE the change is exact in real arithmetic. Comparing
+        # two rounded MSE values can hide a downhill step near the optimum.
+        step = trial - p
+        delta_g = f.m @ step
+        if grad @ step + (delta_g @ delta_g) / f.n < 0:
+            p, cur = trial, f(*trial)
             alpha *= grow
         else:
             alpha *= shrink
