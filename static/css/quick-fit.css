@@ -30,3 +30,6 @@
   .fit-input, .fit-output { scroll-margin-top: 8rem; }
 }
 @media (max-width: 1000px) { .fit-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 520px) {
+  .fit-export .btn { width: 100%; height: auto; white-space: normal; padding-block: 10px; line-height: 1.3; }
+}

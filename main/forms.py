@@ -105,6 +105,12 @@ class PressureCheckForm(forms.Form):
     points = forms.CharField(label="Независимые измерения x₂ и P, кПа", widget=forms.Textarea(attrs={"rows": 5}),
                              help_text="Вставьте два столбца через табуляцию или точку с запятой. Заголовок x2;P необязателен.")
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("p1", "p2", "uncertainty"):
+            self.fields[name].widget.attrs.update({"class": "input input--mono", "inputmode": "decimal"})
+        self.fields["points"].widget.attrs.update({"class": "textarea", "spellcheck": "false"})
+
     def clean_points(self):
         return parse_points(self.cleaned_data["points"], pressure=True)
 
