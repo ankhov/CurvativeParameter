@@ -3,10 +3,8 @@ import { fmt, postForm } from "./result-view.js";
 
 const form = document.querySelector("#cross-form");
 const fields = form.elements;
-const source = JSON.parse(document.querySelector("#saturation-data").textContent);
 const status = document.querySelector("#cross-status");
 const results = document.querySelector("#cross-results");
-const notice = document.querySelector("#source-status");
 const drafts = { energy: fields.points.value, pressure: "" };
 let mode = fields.mode.value;
 let revision = 0;
@@ -23,42 +21,6 @@ fields.mode.addEventListener("change", () => {
   mode = fields.mode.value;
   fields.points.value = drafts[mode];
   document.querySelector("#cross-label").textContent = mode === "energy" ? "Точки x₂ и Gᴱ, Дж/моль" : "Точки x₂ и P, кПа";
-});
-let fromSource = false;
-document.querySelector("#source-system").addEventListener("change", () => {
-  if (fromSource) fields.p1.value = fields.p2.value = "";
-  fromSource = false;
-  notice.textContent = "";
-  invalidate();
-});
-fields.temperature.addEventListener("input", () => {
-  if (fromSource) {
-    fields.p1.value = fields.p2.value = "";
-    fromSource = false;
-  }
-  notice.textContent = "";
-});
-for (const field of [fields.p1, fields.p2]) field.addEventListener("input", () => {
-  fromSource = false;
-  notice.textContent = "";
-});
-document.querySelector("#use-source").addEventListener("click", () => {
-  const temperature = Number(fields.temperature.value.replace(",", "."));
-  const pair = source[temperature];
-  const index = document.querySelector("#source-system").value;
-  if (!index) {
-    notice.textContent = "Выберите систему в порядке компонентов вашей изотермы.";
-    return;
-  }
-  if (!pair) {
-    notice.textContent = "В таблице есть температуры от 278,15 до 323,15 K с шагом 5 K. Для другой температуры введите давления вручную.";
-    return;
-  }
-  invalidate();
-  fields.p1.value = pair[0];
-  fields.p2.value = pair[index];
-  fromSource = true;
-  notice.textContent = `Подставлены давления при ${fmt(temperature)} K.`;
 });
 form.addEventListener("submit", async event => {
   event.preventDefault();

@@ -30,14 +30,7 @@
         <label class="field">P₂⁰, кПа<input class="input" name="p2" inputmode="decimal" required></label>
       </div>
       <p class="hint">Введите давления насыщенного пара чистых компонентов при температуре изотермы.</p>
-      <details><summary>Выбрать давления из справочника</summary>
-        <label class="field">Система в порядке ваших компонентов
-          <select class="select" id="source-system"><option value="">Выберите систему</option><option value="1">1-хлорбутан (1) + этанол (2)</option><option value="2">1-хлорбутан (1) + 1-гексанол (2)</option></select>
-        </label>
-        <a href="{% url 'reference' %}?section=pressure" target="_blank" rel="noopener">Таблица давлений и источник</a>
-        <button class="btn btn--sm" type="button" id="use-source">Подставить при указанной температуре</button>
-        <p class="hint" role="status" id="source-status"></p>
-      </details>
+      {% include "_saturation_picker.html" %}
     </div>
     <div class="card__foot"><button class="btn btn--primary" type="submit">Построить кривые</button></div>
   </form>
@@ -51,6 +44,5 @@
     </div>
   </section>
 </div>
-{{ saturation|json_script:"saturation-data" }}
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'js/crosscheck.js' %}"></script>{% endblock %}

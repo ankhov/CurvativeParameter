@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block title %}Проверка прогноза давления{% endblock %}
 {% block head %}{% if plot %}<script defer src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}"></script>{% endif %}{% endblock %}
 {% block content %}
@@ -7,13 +7,13 @@
 <p class="lead">{{ model.system|default:"Исходная изотерма" }} · {{ model.temperature }} K</p>
 <p>A₁₂ = {{ model.a12|floatformat:"-6" }}, A₂₁ = {{ model.a21|floatformat:"-6" }}. Параметры зафиксированы по Gᴱ при x₂ от {{ model.xmin }} до {{ model.xmax }}.</p></div></div>
 <div class="grid grid--sidebar">
-<form class="card" method="post" action="{% url 'pressure_check' %}#prediction">
+<form data-temperature="{{ model.temperature|unlocalize }}" class="card" method="post" action="{% url 'pressure_check' %}#prediction">
   {% csrf_token %}<input type="hidden" name="model" value="{{ token }}"><input type="hidden" name="check" value="1">
   <div class="card__body stack">
     <h2>Данные давления</h2>
     <p>Используйте независимую серию при {{ model.temperature }} K с тем же порядком компонентов. x₂ — мольная доля второго компонента в жидкости.</p>
     {{ form.non_field_errors }}
-    {% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
+    {% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}</div>{% if field.name == "p2" %}{% include "_saturation_picker.html" %}{% endif %}{% endfor %}
     <button class="btn btn--primary" type="submit">Сравнить прогноз с измерениями</button>
   </div>
 </form>

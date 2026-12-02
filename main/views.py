@@ -407,7 +407,7 @@ def pressure_check(request):
     except signing.BadSignature:
         return HttpResponse("Откройте проверку из результата быстрого подбора.", status=400)
     form = PressureCheckForm(request.POST if "check" in request.POST else None)
-    context = {"form": form, "model": model, "token": token}
+    context = {"form": form, "model": model, "token": token, "saturation": SATURATION}
     if form.is_bound and form.is_valid():
         data = form.cleaned_data
         x, measured = np.array(data["points"]).T

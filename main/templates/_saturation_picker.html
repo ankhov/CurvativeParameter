@@ -1,0 +1,11 @@
+{% load static %}
+<details><summary>Выбрать давления из справочника</summary>
+        <label class="field">Система в порядке ваших компонентов
+          <select class="select" id="source-system"><option value="">Выберите систему</option><option value="1">1-хлорбутан (1) + этанол (2)</option><option value="2">1-хлорбутан (1) + 1-гексанол (2)</option></select>
+        </label>
+        <a href="{% url 'reference' %}?section=pressure" target="_blank" rel="noopener">Таблица давлений и источник</a>
+        <button class="btn btn--sm" type="button" id="use-source">Подставить при указанной температуре</button>
+        <p class="hint" role="status" id="source-status"></p>
+      </details>
+{{ saturation|json_script:"saturation-data" }}
+<script type="module" src="{% static 'js/saturation-picker.js' %}"></script>
