@@ -59,3 +59,5 @@ form?.addEventListener("submit", async (e) => {
     setBusy(false);
   }
 });
+
+if (submit) submit.disabled = false;

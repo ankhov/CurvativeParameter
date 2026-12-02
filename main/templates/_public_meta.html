@@ -1,0 +1,9 @@
+{% load public_urls %}{% public_url request.resolver_match.url_name as canonical %}
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta name="description" content="{{ description }}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:site_name" content="CurvativeParameter">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">

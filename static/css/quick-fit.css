@@ -15,7 +15,7 @@
 .fit-switch { display: inline-flex; padding: 3px; gap: 3px; border-radius: .6rem; background: var(--surface-2); border: 1px solid var(--border); }
 .fit-switch button { font: inherit; font-size: .9rem; cursor: pointer; border: 0; border-radius: .4rem; background: transparent; color: var(--text-2); padding: .4rem .8rem; }
 .fit-switch button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
-.fit-body .chart { height: clamp(18rem,33vw,22rem); }
+.fit-body .chart { contain: inline-size; overflow: hidden; height: clamp(18rem,33vw,22rem); }
 .fit-worst { padding: .8rem 1rem; border-left: 3px solid var(--accent); background: var(--accent-soft); }
 .fit-table { margin: 1rem 0; }
 .fit-table summary { cursor: pointer; padding: .5rem 0; color: var(--accent); font-weight: 600; }
@@ -24,7 +24,8 @@
 #fit-edited { margin-bottom: .75rem; }
 @media (max-width: 800px) {
   .fit-workspace { grid-template-columns: minmax(0,1fr); }
-  .fit-example .fit-output { grid-row: 1; }
+  .fit-switch { flex-wrap: wrap; }
+  .fit-switch button, .fit-table summary, .fit-links a, .fit-export button { min-height: 44px; }
   .fit-header .fit-mobile-edit { display: block; width: fit-content; margin-top: .75rem; }
   .fit-input, .fit-output { scroll-margin-top: 8rem; }
 }

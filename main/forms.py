@@ -14,6 +14,7 @@ def parse_points(text):
     запятая допускается при разделителе «;» или табуляции. Строки-заголовки пропускаются.
     Возвращает список (x2, ge) или бросает ValidationError со списком ошибок по строкам."""
     points, errors = [], []
+    seen = set()
     first = True
     for lineno, raw in enumerate(text.removeprefix("\ufeff").splitlines(), start=1):
         line = raw.strip(" ")
@@ -41,7 +42,10 @@ def parse_points(text):
             errors.append(f"Строка {lineno}: значения должны быть конечными числами")
         elif not 0 < x < 1:
             errors.append(f"Строка {lineno}: x2 = {x} вне интервала (0; 1)")
+        elif x in seen:
+            errors.append(f"Строка {lineno}: значения x2 повторяются.")
         else:
+            seen.add(x)
             points.append((x, g))
     if errors:
         raise forms.ValidationError(errors[:10])
@@ -49,8 +53,6 @@ def parse_points(text):
         raise forms.ValidationError("Нужно минимум две экспериментальные точки.")
     if len(points) > MAX_POINTS:
         raise forms.ValidationError(f"Слишком много точек (максимум {MAX_POINTS}).")
-    if len({x for x, _ in points}) != len(points):
-        raise forms.ValidationError("Значения x2 повторяются.")
     return sorted(points)
 
 
@@ -71,12 +73,10 @@ class IsothermForm(forms.Form):
         data = super().clean()
         text = data.get("points", "")
         f = data.get("file")
-        if self.files.get("file"):
-            self.data = self.data.copy()
-            self.data["points"] = ""
         if f:
             try:
                 text = f.read().decode("utf-8-sig")
+                self.data = self.data.copy()
                 self.data["points"] = text
             except UnicodeDecodeError:
                 self.add_error("file", "Файл должен быть в кодировке UTF-8.")

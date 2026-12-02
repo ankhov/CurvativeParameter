@@ -63,9 +63,10 @@
       </fieldset>
     </div>
     <div class="card__foot">
-      <button class="btn btn--primary btn--block" type="submit" id="calc-submit">
+      <button class="btn btn--primary btn--block" type="submit" id="calc-submit" disabled>
         {% include "_icon.html" with name="play" %} <span>Рассчитать</span>
       </button>
+      <noscript><button class="btn" type="submit">Получить результат в JSON</button></noscript>
     </div>
   </form>
 

@@ -1,3 +1,7 @@
+from functools import partial
+from unittest.mock import patch
+
+from main import thermo
 from django.contrib.auth.models import Permission, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.forms import ValidationError
@@ -205,6 +209,28 @@ class CalculationApiTests(TestCase):
         export = self.client.get(reverse("result_export", args=[res.pk]))
         self.assertEqual(export["Content-Type"], "text/csv; charset=utf-8")
         self.assertEqual(export.content.decode("utf-8-sig").count("\n"), len(X) + 4)
+
+    def test_stopping_status_round_trip(self):
+        for budget, expected, label, code in (
+            (1, False, "Достигнут лимит итераций", "false"),
+            (200_000, True, "Критерий остановки выполнен", "true"),
+        ):
+            with self.subTest(budget=budget), patch("main.views.thermo.optimize",
+                    partial(thermo.optimize, max_iter=budget)):
+                data = self.client.post(reverse("api_calculate"),
+                                        {"dataset": self.table.pk, "method": "gauss"}).json()
+                self.assertIs(data["converged"], expected)
+                pk = data["result_id"]
+                self.assertContains(self.client.get(reverse("result_list")), label)
+                detail = self.client.get(reverse("result_detail", args=[pk]))
+                self.assertIs(detail.context["result_json"]["converged"], expected)
+                export = self.client.get(reverse("result_export", args=[pk]))
+                self.assertIn("converged=" + code, export.content.decode("utf-8-sig").splitlines()[0])
+        CalculationResult.objects.filter(pk=pk).update(converged=None)
+        self.assertContains(self.client.get(reverse("result_list")), "Статус не сохранён")
+        detail = self.client.get(reverse("result_detail", args=[pk]))
+        self.assertIsNone(detail.context["result_json"]["converged"])
+        self.assertContains(self.client.get(reverse("result_export", args=[pk])), "converged=unknown")
 
     def test_compare_runs_all_methods_without_saving(self):
         data = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "all"}).json()

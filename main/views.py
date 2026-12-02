@@ -3,6 +3,7 @@ import io
 import json
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django import forms
@@ -19,7 +20,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 
-from . import thermo
+from . import fit_analytics, thermo
 from .forms import MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, IsothermForm, RegisterForm, parse_points
 from .models import CalculationResult, Point, ReferenceEntry, Table
 from .security import limited_calculation
@@ -70,7 +71,7 @@ def result_payload(res):
         "metrics": res.metrics,
         "iterations": res.iterations,
         "exec_time": res.exec_time,
-        "converged": True,
+        "converged": res.converged,
         "history": res.history,
         "rows": res.table_data,
         "curve": None,
@@ -215,6 +216,8 @@ def dataset_create(request):
             table = Table.objects.create(owner=request.user, title=d["title"].strip(),
                                          solution=d["solution"].strip(), temperature=d["temperature"])
             Point.objects.bulk_create([Point(table=table, x_value=x, y_value=g) for x, g in d["parsed_points"]])
+            if request.GET.get("from") == "quick-fit":
+                fit_analytics.event(request.GET.get("fit_action"), "save")
         messages.success(request, f"Набор «{table.title}» сохранён: {len(d['parsed_points'])} точек.")
         if request.POST.get("after_save") == "compare":
             return redirect(f"{reverse('calculate')}?dataset={table.pk}&method=all")
@@ -286,7 +289,8 @@ def result_export(request, pk):
     res = get_object_or_404(CalculationResult, pk=pk, user=request.user)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["# " + res.title, csv_text(res.algorithm), f"A12={res.param_a}", f"A21={res.param_b}"])
+    w.writerow(["# " + res.title, csv_text(res.algorithm), f"A12={res.param_a}", f"A21={res.param_b}",
+                "converged=" + {True: "true", False: "false", None: "unknown"}[res.converged]])
     w.writerow(["x2", "GE_exp, J/mol", "GE_mod, J/mol", "abs_error, J/mol", "rel_error, %", "boundary"])
     for r in res.table_data:
         w.writerow([r["x2"], r["gexp"], r["gmod"], "" if r["abs"] is None else r["abs"],
@@ -320,7 +324,7 @@ def quick_fit(request):
     if request.method == "POST":
         return quick_fit_submit(request)
     if request.GET.get("new") == "1":
-        return render(request, "quick_fit.html", {"form": IsothermForm()})
+        return render(request, "quick_fit.html", {"form": IsothermForm(), "fit_action": fit_analytics.form_token(request, "own")})
     series = request.GET.get("series")
     if series is None:
         system, temperature = EXAMPLE_SYSTEM, 278.15
@@ -344,12 +348,16 @@ def quick_fit_submit(request):
     if form.is_valid():
         data = form.cleaned_data
         try:
-            return quick_fit_result(request, form, data["solution"], data["temperature"], data["parsed_points"])
+            response = quick_fit_result(request, form, data["solution"], data["temperature"], data["parsed_points"])
+            name = "export" if request.POST.get("output") == "csv" else "success"
+            fit_analytics.event(request.POST.get("fit_action"), name)
+            return response
         except (FloatingPointError, OverflowError, np.linalg.LinAlgError):
             form.add_error(None, "Расчёт выходит за численный диапазон. Проверьте значения и единицы.")
         except ValueError as error:
             form.add_error(None, error)
-    return render(request, "quick_fit.html", {"form": form})
+    fit_analytics.event(request.POST.get("fit_action"), "failure")
+    return render(request, "quick_fit.html", {"form": form, "fit_action": fit_analytics.form_token(request)})
 
 
 def quick_fit_result(request, form, system, temperature, points, from_reference=False):
@@ -371,8 +379,18 @@ def quick_fit_result(request, form, system, temperature, points, from_reference=
         "form": form, "system": system, "temperature": temperature, "points_text": points_text,
         "a12": a12, "a21": a21, "metrics": metrics, "worst": max(measured, key=lambda r: r["abs"]),
         "plot": {"rows": measured, "curve": thermo.model_curve(a12, a21, temperature)},
+        "fit_action": fit_analytics.form_token(request, "example" if from_reference else None),
         "from_reference": from_reference, "martinez": from_reference and system == EXAMPLE_SYSTEM,
     })
+
+
+@require_http_methods(["GET"])
+@never_cache
+def quick_fit_transfer(request):
+    token = request.GET.get("fit_action", "")
+    fit_analytics.event(token, "transfer")
+    query = urlencode({"from": "quick-fit", "fit_action": token})
+    return redirect(f"{reverse('dataset_create')}?{query}")
 
 
 def reference(request):
@@ -482,7 +500,7 @@ def api_calculate(request):
         user=request.user, table=table, title=table.title, method=method, algorithm=data["method_label"],
         param_a=data["params"]["a12"], param_b=data["params"]["a21"], iterations=data["iterations"],
         average_op=data["metrics"]["mean_rel"], exec_time=data["exec_time"], table_data=data["rows"],
-        metrics=data["metrics"], history=data["history"],
+        metrics=data["metrics"], history=data["history"], converged=data["converged"],
     )
     data.update({"mode": "single", "result_id": res.id, "dataset": dataset})
     return JsonResponse(data)

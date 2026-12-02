@@ -49,6 +49,7 @@ class CalculationResult(models.Model):
     algorithm = models.CharField(max_length=100)
     param_a = models.FloatField()
     param_b = models.FloatField()
+    converged = models.BooleanField(null=True)
     iterations = models.IntegerField()
     average_op = models.FloatField(null=True)  # средняя относительная погрешность, %
     exec_time = models.FloatField()
@@ -75,3 +76,15 @@ class ReferenceEntry(models.Model):
 
     class Meta:
         ordering = ["system", "temperature"]
+
+
+class FitEvent(models.Model):
+    journey = models.UUIDField()
+    action_id = models.UUIDField()
+    scenario = models.CharField(max_length=8)
+    event = models.CharField(max_length=16)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["journey", "action_id", "event"],
+                                               name="unique_fit_action_event")]

@@ -13,7 +13,7 @@
   --border-strong: #c4c3bb;
   --text: #191b1d;
   --text-2: #4c5157;
-  --text-3: #80868c;
+  --text-3: #565e65;
   --accent: #24654e;
   --accent-hover: #194936;
   --accent-soft: #e1eee6;
@@ -50,7 +50,7 @@
   --border-strong: #3a4148;
   --text: #e8eaec;
   --text-2: #b1b7bd;
-  --text-3: #7d858c;
+  --text-3: #a1a8af;
   --accent: #a0d8b7;
   --accent-hover: #c5ebd3;
   --accent-soft: #20382c;
@@ -452,3 +452,6 @@ main { flex: 1; padding: 32px 0 64px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+html { scroll-padding-top: calc(var(--header-h) + 2rem); }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

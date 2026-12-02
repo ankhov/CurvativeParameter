@@ -23,7 +23,7 @@
     <table class="table">
       <thead><tr>
         <th>Дата</th><th>Набор данных</th><th>Метод</th>
-        <th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th><th class="num">Итерации</th>
+        <th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th><th class="num">Итерации</th><th>Завершение</th>
       </tr></thead>
       <tbody>
         {% for r in results %}
@@ -34,7 +34,7 @@
           <td class="num">{{ r.param_a|floatformat:4 }}</td>
           <td class="num">{{ r.param_b|floatformat:4 }}</td>
           <td class="num">{{ r.average_op|floatformat:2|default:"—" }}</td>
-          <td class="num">{{ r.iterations }}</td>
+          <td class="num">{{ r.iterations }}</td><td>{{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён" }}</td>
         </tr>
         {% endfor %}
       </tbody>
