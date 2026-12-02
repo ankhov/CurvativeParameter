@@ -9,7 +9,7 @@ from .models import FitEvent
 SALT = "main.quick-fit.analytics"
 
 
-def event(token, name):
+def event(token, name, *, attribution=None):
     if not settings.FIT_ANALYTICS or not token:
         return
     try:
@@ -17,7 +17,7 @@ def event(token, name):
     except signing.BadSignature:
         return
     FitEvent.objects.get_or_create(journey=journey, action_id=action, event=name,
-                                   defaults={"scenario": scenario})
+                                   defaults={"scenario": scenario, **(attribution or {})})
 
 
 def form_token(request, scenario=None):
@@ -37,7 +37,12 @@ def form_token(request, scenario=None):
         if not journey:
             journey = request.session[key] = str(uuid4())
         opening = signing.dumps([journey, scenario, journey], salt=SALT)
-        event(opening, "open")
+        fields = ("utm_source", "utm_medium", "utm_campaign")
+        values = tuple(request.GET.get(field, "") for field in fields)
+        attribution = {}
+        if values in settings.FIT_UTM_LINKS and all(len(request.GET.getlist(f)) == 1 for f in fields):
+            attribution = dict(zip(fields, values))
+        event(opening, "open", attribution=attribution)
         if scenario == "example":
             event(opening, "success")
     return signing.dumps([journey, scenario, str(uuid4())], salt=SALT)

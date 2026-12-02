@@ -79,6 +79,9 @@ class ReferenceEntry(models.Model):
 
 
 class FitEvent(models.Model):
+    utm_source = models.CharField(max_length=64, blank=True, default="")
+    utm_medium = models.CharField(max_length=64, blank=True, default="")
+    utm_campaign = models.CharField(max_length=64, blank=True, default="")
     journey = models.UUIDField()
     action_id = models.UUIDField()
     scenario = models.CharField(max_length=8)

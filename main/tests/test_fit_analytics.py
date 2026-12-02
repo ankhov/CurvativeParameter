@@ -1,3 +1,6 @@
+from io import StringIO
+
+from django.core.management import call_command
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -9,7 +12,7 @@ from main.models import FitEvent
 class FitAnalyticsTests(TestCase):
     def test_own_journey(self):
         url = reverse("quick_fit")
-        opened = self.client.get(url, {"new": 1})
+        opened = self.client.get(url, {"new": 1, "utm_source": "telegram", "utm_medium": "chat", "utm_campaign": "demo"})
         self.client.get(url, {"new": 1})
         invalid = {"fit_action": opened.context["fit_action"], "temperature": "-1"}
         error = self.client.post(url, invalid)
@@ -27,6 +30,17 @@ class FitAnalyticsTests(TestCase):
         self.assertEqual(events.values("journey").distinct().count(), 1)
         self.assertEqual(set(events.values_list("scenario", flat=True)), {"own"})
         self.assertNotIn("private", str(list(events.values())))
+        report = StringIO()
+        call_command("fit_funnel", "--by-utm", stdout=report)
+        self.assertIn("own [demo / telegram / chat]", report.getvalue())
+        self.assertIn("сохранено 100.0%", report.getvalue())
+
+    def test_unknown_or_later_tags_do_not_change_opening(self):
+        url = reverse("quick_fit")
+        self.client.get(url, {"utm_campaign": "private", "utm_medium": "chat", "utm_source": "telegram"})
+        self.client.get(url, {"utm_campaign": "demo", "utm_medium": "qr", "utm_source": "presentation"})
+        opened = FitEvent.objects.get(event="open")
+        self.assertEqual((opened.utm_source, opened.utm_medium, opened.utm_campaign), ("", "", ""))
 
     def test_example_reload_and_disabled_collection(self):
         self.client.get(reverse("quick_fit"))

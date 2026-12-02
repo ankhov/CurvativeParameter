@@ -109,4 +109,7 @@ if not DEBUG:
 
 FIT_ANALYTICS = os.environ.get("FIT_ANALYTICS", "0") == "1"
 
+# Allowed (source, medium, campaign) tuples for links to quick fit.
+FIT_UTM_LINKS = {("telegram", "chat", "demo"), ("presentation", "qr", "demo")}
+
 PUBLIC_ORIGIN = os.environ.get("PUBLIC_ORIGIN", "https://curvativeparameter.ru").rstrip("/")
