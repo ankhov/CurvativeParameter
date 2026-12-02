@@ -66,6 +66,10 @@
         <button class="btn" name="output" value="csv">{% include "_icon.html" with name="download" %} Скачать результат CSV</button>
         <button class="btn btn--primary" type="button" id="transfer-fit" data-url="{% if fit_action %}{% url 'quick_fit_transfer' %}?fit_action={{ fit_action|urlencode }}{% else %}{% url 'dataset_create' %}?from=quick-fit{% endif %}" aria-describedby="transfer-note" hidden>Перенести в личный набор</button>
       </form>
+      <form method="post" action="{% url 'pressure_check' %}">
+        {% csrf_token %}<input type="hidden" name="model" value="{{ pressure_model }}">
+        <button class="btn" id="check-pressure">Проверить по измеренному давлению</button>
+      </form>
       <p id="transfer-note" class="hint" role="status" hidden>{% if not user.is_authenticated %}Войдите или зарегистрируйтесь после переноса. {% endif %}Точки останутся в этой вкладке до открытия формы. Вы сможете проверить их перед сохранением.</p>
       <details class="fit-table"><summary>Формула и обозначения</summary>
         <p>Gᴱ = RT · x₁x₂ · (x₁A₁₂ + x₂A₂₁), где x₁ = 1 − x₂. Оба параметра безразмерны и относятся к указанному порядку компонентов. Подбор минимизирует сумму квадратов отклонений Gᴱ по введённым точкам при одной температуре.</p></details>

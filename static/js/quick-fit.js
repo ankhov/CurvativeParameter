@@ -56,5 +56,6 @@ document.getElementById("quick-form").addEventListener("input", () => {
   document.getElementById("fit-edited").hidden = false;
   transfer.form.elements.output.textContent = "Скачать предыдущий результат";
   transfer.disabled = true;
+  document.querySelector("#check-pressure").disabled = true;
   note.textContent = "Чтобы перенести изменённые данные, сначала обновите подбор.";
 });

@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode
 
+from django.core import signing
 from django.contrib import messages
 from django import forms
 import numpy as np
@@ -21,7 +22,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 
 from . import fit_analytics, thermo
-from .forms import MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, IsothermForm, RegisterForm, parse_points
+from .forms import MAX_POINTS, MIN_POINTS, PressureCheckForm, DatasetForm, EvaluateForm, IsothermForm, RegisterForm, parse_points
 from .models import CalculationResult, Point, ReferenceEntry, Table
 from .security import limited_calculation
 
@@ -377,6 +378,9 @@ def quick_fit_result(request, form, system, temperature, points, from_reference=
     points_text = "\n".join(f"{xi}; {gi}" for xi, gi in points)
     return render(request, "quick_fit.html", {
         "form": form, "system": system, "temperature": temperature, "points_text": points_text,
+        "pressure_model": signing.dumps({"system": system, "temperature": temperature,
+                                         "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)},
+                                        salt="main.pressure-check"),
         "a12": a12, "a21": a21, "metrics": metrics, "worst": max(measured, key=lambda r: r["abs"]),
         "plot": {"rows": measured, "curve": thermo.model_curve(a12, a21, temperature)},
         "fit_action": fit_analytics.form_token(request, "example" if from_reference else None),
@@ -391,6 +395,38 @@ def quick_fit_transfer(request):
     fit_analytics.event(token, "transfer")
     query = urlencode({"from": "quick-fit", "fit_action": token})
     return redirect(f"{reverse('dataset_create')}?{query}")
+
+
+@never_cache
+@require_POST
+@limited_calculation
+def pressure_check(request):
+    token = request.POST.get("model", "")
+    try:
+        model = signing.loads(token, salt="main.pressure-check")
+    except signing.BadSignature:
+        return HttpResponse("Откройте проверку из результата быстрого подбора.", status=400)
+    form = PressureCheckForm(request.POST if "check" in request.POST else None)
+    context = {"form": form, "model": model, "token": token}
+    if form.is_bound and form.is_valid():
+        data = form.cleaned_data
+        x, measured = np.array(data["points"]).T
+        grid = np.linspace(0, 1, 201)
+        args = (model["a12"], model["a21"])
+        try:
+            predicted = thermo.mixture_pressure(*args, x, data["p1"], data["p2"])
+            curve = thermo.mixture_pressure(*args, grid, data["p1"], data["p2"])
+            residual = predicted - measured
+            scale = max(1., np.max(np.abs(residual)))
+            rmse = float(scale * np.sqrt(np.mean((residual / scale) ** 2)))
+        except (FloatingPointError, OverflowError):
+            form.add_error(None, "Прогноз выходит за численный диапазон. Проверьте параметры и давления.")
+        else:
+            context.update(rmse=rmse, rows=list(zip(x, measured, predicted, residual)),
+                           plot={"grid": grid.tolist(), "curve": curve.tolist(), "x": x.tolist(),
+                                 "p": measured.tolist(), "u": data["uncertainty"],
+                                 "xmin": model["xmin"], "xmax": model["xmax"]})
+    return render(request, "pressure_check.html", context)
 
 
 def reference(request):

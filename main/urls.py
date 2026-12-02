@@ -9,6 +9,7 @@ urlpatterns = [
     path("sitemap.xml", TemplateView.as_view(template_name="sitemap.xml", content_type="application/xml"), name="sitemap"),
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain"), name="robots"),
     path("quick-fit/", views.quick_fit, name="quick_fit"),
+    path("quick-fit/pressure/", views.pressure_check, name="pressure_check"),
     path("quick-fit/transfer/", views.quick_fit_transfer, name="quick_fit_transfer"),
     path("crosscheck/", views.crosscheck, name="crosscheck"),
     path("api/crosscheck/", views.api_crosscheck, name="api_crosscheck"),

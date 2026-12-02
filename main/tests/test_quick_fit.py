@@ -81,3 +81,22 @@ class QuickFitTests(TestCase):
             page = self.client.post(url, {"temperature": 300, "points": points})
             self.assertTrue(page.context["form"].non_field_errors())
             self.assertNotContains(page, "quick-plot-data")
+
+    def test_pressure_prediction_keeps_guest_energy_fit(self):
+        energy = self.client.post(reverse("quick_fit"), {
+            "temperature": "300", "points": "0.2;0\n0.8;0", "solution": "Проверка"})
+        token = energy.context["pressure_model"]
+        url = reverse("pressure_check")
+        self.assertContains(self.client.post(url, {"model": token}), "Параметры зафиксированы")
+        body = {"model": token, "check": "1", "p1": "10", "p2": "20",
+                "points": "x2;P\n0;11\n0.5;14\n1;21", "uncertainty": "0,2"}
+        result = self.client.post(url, body)
+        self.assertEqual(result.context["plot"]["u"], 0.2)
+        self.assertAlmostEqual(result.context["rmse"], 1)
+        self.assertEqual([float(r[2]) for r in result.context["rows"]], [10, 15, 20])
+        self.assertContains(result, "Экстраполяция", count=2)
+        changed = self.client.post(url, {**body, "points": "0.5;100"})
+        self.assertEqual(changed.context["plot"]["curve"], result.context["plot"]["curve"])
+        self.assertAlmostEqual(changed.context["rmse"], 85)
+        self.assertContains(self.client.post(url, {**body, "points": "0.5;-1"}), "Строка 1")
+        self.assertEqual(self.client.post(url, {**body, "model": "invalid"}).status_code, 400)
