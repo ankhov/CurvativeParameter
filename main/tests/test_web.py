@@ -352,6 +352,12 @@ class IsothermComparisonTests(TestCase):
                 Point.objects.create(table=table, x_value=x, y_value=thermo.ge_model(1, 2, x, table.temperature))
         self.url = reverse("compare_isotherms", args=[self.first.pk])
 
+    def test_dataset_detail_shows_each_analysis_link_once(self):
+        page = self.client.get(reverse("dataset_detail", args=[self.first.pk]))
+        for url in (reverse("compare_isotherms", args=[self.first.pk]),
+                    f"{reverse('crosscheck')}?dataset={self.first.pk}"):
+            self.assertContains(page, f'href="{url}"', count=1)
+
     def test_option_label_preserves_title_without_repeating_temperature(self):
         self.first.temperature = 300.0
         self.first.save()

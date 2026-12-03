@@ -16,8 +16,6 @@
     </div>
   </div>
   <div class="row">
-    <a class="btn" href="{% url 'compare_isotherms' table.pk %}">Сравнить изотермы</a>
-    <a class="btn btn--convert" href="{% url 'crosscheck' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
     <a class="btn btn--primary" href="{% url 'calculate' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="play" %} Рассчитать</a>
   </div>
 </div>
