@@ -1,0 +1,14 @@
+.comparison-setup { margin-bottom: 1.25rem; overflow: hidden; }
+.comparison-pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.comparison-source, .comparison-selection { padding: clamp(1rem, 2.5vw, 2rem); min-width: 0; }
+.comparison-source { background: var(--accent-soft); border-inline-start: 4px solid var(--accent); overflow-wrap: anywhere; }
+.comparison-source h2 { font-size: .9rem; color: var(--text-2); }
+.comparison-source p { margin: .6rem 0 .25rem; font-size: clamp(1.15rem, 2vw, 1.6rem); line-height: 1.35; font-weight: 600; }
+.comparison-confirm { display: flex; align-items: baseline; gap: .65rem; font-size: .95rem; cursor: pointer; }
+.comparison-confirm input { accent-color: var(--accent); }
+#second-system:empty { display: none; }
+#comparison-result .chart { contain: inline-size; }
+@media (max-width: 700px) {
+  .comparison-pair { grid-template-columns: minmax(0, 1fr); }
+  .comparison-selection .btn { width: 100%; min-height: 44px; }
+}

@@ -3,7 +3,10 @@ import { draw, methodColor } from "./charts.js";
 const form = document.querySelector("#compare-form");
 const result = document.querySelector("#comparison-result");
 form.addEventListener("change", event => {
-  if (event.target.name === "second") form.elements.ordered.checked = false;
+  if (event.target.name === "second") {
+    form.elements.ordered.checked = false;
+    document.querySelector("#second-system").textContent = event.target.selectedOptions[0]?.dataset.system || "";
+  }
   if (result) result.hidden = true;
 });
 const chart = document.querySelector("#isotherm-comparison");
