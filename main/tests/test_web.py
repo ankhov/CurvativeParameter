@@ -352,6 +352,17 @@ class IsothermComparisonTests(TestCase):
                 Point.objects.create(table=table, x_value=x, y_value=thermo.ge_model(1, 2, x, table.temperature))
         self.url = reverse("compare_isotherms", args=[self.first.pk])
 
+    def test_option_label_preserves_title_without_repeating_temperature(self):
+        self.first.temperature = 300.0
+        self.first.save()
+        self.second.temperature = 278.15
+        for title in ("1-Chlorobutane (1) + Ethanol (2) 278.15", "Серия · 278,15 K"):
+            self.second.title = title
+            self.second.save()
+            self.assertContains(self.client.get(self.url), f">{title}</option>")
+        self.second.title = "Контрольная серия"
+        self.assertEqual(self.second.comparison_label, "Контрольная серия · 278.15 K")
+
     def test_fit_and_overlap_require_order_confirmation(self):
         query = {"second": self.second.pk}
         self.assertNotContains(self.client.get(self.url, query), "compare-data")

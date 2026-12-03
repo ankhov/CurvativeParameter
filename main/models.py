@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
@@ -17,6 +19,15 @@ class Table(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def comparison_label(self):
+        title = self.title.strip() or self.solution.strip() or "Изотерма"
+        # Imported series often already end with the temperature, sometimes without K.
+        suffix = re.search(r"(?<![\w.,])([0-9]+(?:[.,][0-9]+)?)\s*[KК]?\s*\)?$", title, re.I)
+        if suffix and float(suffix[1].replace(",", ".")) == self.temperature:
+            return title
+        return f"{title} · {self.temperature:g} K"
 
     def xy(self):
         pts = list(self.points.values_list("x_value", "y_value"))

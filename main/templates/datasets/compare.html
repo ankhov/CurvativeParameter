@@ -9,7 +9,7 @@
 {% if choices %}
 <label class="field">Набор при другой температуре
 <select class="select" name="second" required><option value="">Выберите набор</option>
-{% for t in choices %}<option value="{{ t.pk }}" {% if second.pk == t.pk %}selected{% endif %}>{{ t.title }} · {{ t.solution|default:"Система не указана" }} · {{ t.temperature }} K</option>{% endfor %}</select></label>
+{% for t in choices %}<option value="{{ t.pk }}" {% if second.pk == t.pk %}selected{% endif %}>{{ t.comparison_label }}</option>{% endfor %}</select></label>
 <label><input type="checkbox" name="ordered" value="yes" required {% if series %}checked{% endif %}> Обе изотермы относятся к одной смеси, x₂ обозначает долю одного и того же компонента.</label>
 {% if error %}<p class="error-text" role="alert">{{ error }}</p>{% endif %}
 <div><button class="btn btn--primary">Сравнить изотермы</button></div>
