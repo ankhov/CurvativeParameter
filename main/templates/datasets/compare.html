@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Сравнение изотерм{% endblock %}
+{% block head %}{% if series %}<script defer src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}"></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="{% url 'dataset_detail' first.pk %}">{{ first.title }}</a>
+<h1>Сравнение изотерм</h1><p class="lead">{{ first.solution|default:"Система не указана" }} · {{ first.temperature }} K</p></div></div>
+<form class="card" method="get" id="compare-form"><div class="card__body stack">
+{% if choices %}
+<label class="field">Набор при другой температуре
+<select class="select" name="second" required><option value="">Выберите набор</option>
+{% for t in choices %}<option value="{{ t.pk }}" {% if second.pk == t.pk %}selected{% endif %}>{{ t.title }} · {{ t.solution|default:"Система не указана" }} · {{ t.temperature }} K</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="ordered" value="yes" required {% if series %}checked{% endif %}> Обе изотермы относятся к одной смеси, x₂ обозначает долю одного и того же компонента.</label>
+{% if error %}<p class="error-text" role="alert">{{ error }}</p>{% endif %}
+<div><button class="btn btn--primary">Сравнить изотермы</button></div>
+{% else %}<p>Для сравнения нужен ещё один набор при другой температуре.</p><a href="{% url 'dataset_create' %}">Добавить набор</a>{% endif %}
+</div></form>
+{% if series %}
+<section class="card" id="comparison-result"><div class="card__head"><h2>Gᴱ и параметры Маргулеса</h2></div><div class="card__body stack">
+{% if lower < upper %}<p>Общий диапазон измеренных составов: {{ lower }} ≤ x₂ ≤ {{ upper }}. На графике он выделен фоном.</p>
+{% elif lower == upper %}<p>Диапазоны составов соприкасаются при x₂ = {{ lower }}.</p>
+{% else %}<p>Диапазоны измеренных составов не пересекаются.</p>{% endif %}
+<div class="chart" id="isotherm-comparison" hidden></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>T, K</th><th>A₁₂</th><th>A₂₁</th><th>Диапазон x₂</th><th>Точек</th></tr></thead><tbody>
+{% for s in series %}<tr><td>{{ s.temperature }}</td><td>{{ s.a12|floatformat:5 }}</td><td>{{ s.a21|floatformat:5 }}</td><td>{{ s.xmin }} – {{ s.xmax }}</td><td>{{ s.x|length }}</td></tr>{% endfor %}
+</tbody></table></div></div></section>{{ series|json_script:"compare-data" }}
+{% endif %}{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/isotherm-comparison.js' %}"></script>{% endblock %}

@@ -23,6 +23,7 @@ urlpatterns = [
 
     path("datasets/", views.dataset_list, name="dataset_list"),
     path("datasets/new/", views.dataset_create, name="dataset_create"),
+    path("datasets/<int:pk>/compare/", views.compare_isotherms, name="compare_isotherms"),
     path("datasets/<int:pk>/", views.dataset_detail, name="dataset_detail"),
     path("datasets/<int:pk>/delete/", views.dataset_delete, name="dataset_delete"),
 

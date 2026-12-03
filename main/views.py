@@ -228,6 +228,46 @@ def dataset_create(request):
 
 
 @login_required
+def compare_isotherms(request, pk):
+    first = get_visible_table(request.user, pk)
+    choices = visible_tables(request.user).exclude(pk=pk).exclude(temperature=first.temperature)
+    context = {"first": first, "choices": choices}
+    selected = request.GET.get("second")
+    if selected:
+        if not selected.isascii() or not selected.isdecimal() or len(selected) > 18:
+            raise Http404
+        second = get_object_or_404(choices, pk=int(selected))
+        context["second"] = second
+        if request.GET.get("ordered") != "yes":
+            context["error"] = "Подтвердите одинаковый состав смеси и порядок компонентов."
+        else:
+            series = []
+            for table in (first, second):
+                x, ge = table.xy()
+                points = [(a, b) for a, b in zip(x, ge) if 0 < a < 1]
+                if len(points) < 2:
+                    context["error"] = f"Для набора «{table.title}» нужны минимум две внутренние точки."
+                    break
+                x, ge = zip(*points)
+                try:
+                    with np.errstate(over="raise", invalid="raise"):
+                        a12, a21 = thermo.least_squares(x, ge, table.temperature)
+                        grid = np.linspace(min(x), max(x), 201)
+                        curve = thermo.ge_model(a12, a21, grid, table.temperature)
+                        if not np.isfinite(curve).all():
+                            raise ValueError
+                except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+                    context["error"] = f"Не удалось определить параметры набора «{table.title}». Проверьте составы и значения Gᴱ."
+                    break
+                series.append({"temperature": table.temperature, "x": x, "ge": ge, "grid": grid.tolist(),
+                               "curve": curve.tolist(), "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)})
+            else:
+                context.update(series=series, lower=max(s["xmin"] for s in series),
+                               upper=min(s["xmax"] for s in series))
+    return render(request, "datasets/compare.html", context)
+
+
+@login_required
 def dataset_detail(request, pk):
     table = get_visible_table(request.user, pk)
     results = table.results.filter(user=request.user)[:20]

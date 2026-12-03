@@ -16,6 +16,7 @@
     </div>
   </div>
   <div class="row">
+    <a class="btn" href="{% url 'compare_isotherms' table.pk %}">Сравнить изотермы</a>
     <a class="btn btn--convert" href="{% url 'crosscheck' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
     {% if can_edit %}
     <form method="post" action="{% url 'dataset_delete' table.pk %}" data-confirm="Удалить набор «{{ table.title }}»? Сохранённые результаты останутся в истории без привязки к набору.">

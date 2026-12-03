@@ -339,3 +339,38 @@ class ReferenceTests(TestCase):
         self.assertEqual(self.client.get(reverse("reference"), {"system": "нет такой"}).status_code, 404)
         csv_text = self.client.get(reverse("reference_export")).content.decode("utf-8-sig")
         self.assertEqual(csv_text.strip().count("\n"), 128)
+
+class IsothermComparisonTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("researcher")
+        self.client.force_login(self.owner)
+        self.first = make_table(self.owner, points=False)
+        self.second = Table.objects.create(owner=self.owner, title="Серия 2", solution=self.first.solution,
+                                           temperature=T + 5)
+        for table, xs in [(self.first, [0.1, 0.3, 0.7]), (self.second, [0.2, 0.4, 0.8])]:
+            for x in xs:
+                Point.objects.create(table=table, x_value=x, y_value=thermo.ge_model(1, 2, x, table.temperature))
+        self.url = reverse("compare_isotherms", args=[self.first.pk])
+
+    def test_fit_and_overlap_require_order_confirmation(self):
+        query = {"second": self.second.pk}
+        self.assertNotContains(self.client.get(self.url, query), "compare-data")
+        result = self.client.get(self.url, {**query, "ordered": "yes"})
+        self.assertContains(result, "compare-data")
+        self.assertEqual((result.context["lower"], result.context["upper"]), (0.2, 0.7))
+        for series in result.context["series"]:
+            self.assertAlmostEqual(series["a12"], 1)
+            self.assertAlmostEqual(series["a21"], 2)
+        self.second.points.filter(x_value__lt=0.8).delete()
+        Point.objects.create(table=self.second, x_value=0.9, y_value=50)
+        self.assertContains(self.client.get(self.url, {**query, "ordered": "yes"}), "не пересекаются")
+
+    def test_rejects_hidden_or_same_temperature_dataset(self):
+        self.second.temperature = T
+        self.second.save()
+        query = {"second": self.second.pk, "ordered": "yes"}
+        self.assertEqual(self.client.get(self.url, query).status_code, 404)
+        self.second.temperature = T + 5
+        self.second.owner = User.objects.create_user("other")
+        self.second.save()
+        self.assertEqual(self.client.get(self.url, query).status_code, 404)
