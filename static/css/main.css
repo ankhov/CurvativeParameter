@@ -288,6 +288,11 @@ main { flex: 1; padding: 32px 0 64px; }
 .table tr.is-boundary td { color: var(--text-3); background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--surface-2) 6px 7px); }
 .table tr.is-best td { background: var(--success-soft); }
 .table .cell-strong { font-weight: 600; }
+/* Extend the dataset link to the row while keeping its calculation action independent. */
+.dataset-list tbody tr { position: relative; }
+.dataset-list .row-link::after { content: ""; position: absolute; inset: 0; }
+.dataset-list .btn { position: relative; z-index: 1; }
+.dataset-list tbody tr:focus-within { background: var(--surface-2); }
 .table a.row-link { color: var(--text); font-weight: 500; }
 .table--compact th, .table--compact td { padding: 7px 12px; }
 .table-scroll { max-height: 520px; overflow: auto; }
