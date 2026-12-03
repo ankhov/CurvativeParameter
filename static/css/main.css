@@ -460,3 +460,12 @@ main { flex: 1; padding: 32px 0 64px; }
 
 html { scroll-padding-top: calc(var(--header-h) + 2rem); }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.dataset-workspace { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.dataset-workspace .chart { height: clamp(270px, 35vw, 420px); contain: inline-size; }
+.dataset-workspace .card__head { flex-wrap: wrap; }
+.dataset-analysis-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; }
+.dataset-disclosure summary { padding: 1rem 1.25rem; cursor: pointer; color: var(--accent); font-weight: 600; }
+.dataset-workspace .card > .dataset-disclosure { border-top: 1px solid var(--border); }
+.dataset-workspace #eval-form { max-width: 42rem; }
+.dataset-workspace .table-scroll { max-height: 24rem; }
