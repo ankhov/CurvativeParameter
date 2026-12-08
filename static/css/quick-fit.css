@@ -25,7 +25,7 @@
 @media (max-width: 800px) {
   .fit-workspace { grid-template-columns: minmax(0,1fr); }
   .fit-switch { flex-wrap: wrap; }
-  .fit-switch button, .fit-table summary, .fit-links a, .fit-export button { min-height: 44px; }
+  .fit-toolbar button, .fit-table summary, .fit-links a, .fit-export button { min-height: 44px; }
   .fit-header .fit-mobile-edit { display: block; width: fit-content; margin-top: .75rem; }
   .fit-input, .fit-output { scroll-margin-top: 8rem; }
 }
@@ -33,3 +33,4 @@
 @media (max-width: 520px) {
   .fit-export .btn { width: 100%; height: auto; white-space: normal; padding-block: 10px; line-height: 1.3; }
 }
+.fit-input .errorlist { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }

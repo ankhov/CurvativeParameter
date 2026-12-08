@@ -9,10 +9,12 @@ const drafts = { energy: fields.points.value, pressure: "" };
 let mode = fields.mode.value;
 let revision = 0;
 let calculated;
+const empty = document.querySelector("#cross-empty");
 
 function invalidate() {
   revision++;
   results.hidden = true;
+  empty.hidden = false;
   status.textContent = "";
 }
 form.addEventListener("input", invalidate);
@@ -34,6 +36,7 @@ form.addEventListener("submit", async event => {
     if (revision !== current) return;
     calculated = data;
     results.hidden = false;
+    empty.hidden = true;
     for (const key of ["pressure", "energy"]) crossChart(document.querySelector(`#${key}-chart`), data, key);
     status.textContent = `A₁₂ = ${fmt(data.params[0], 5)} · A₂₁ = ${fmt(data.params[1], 5)}`;
     const unit = data.mode === "energy" ? "Дж/моль" : "кПа";

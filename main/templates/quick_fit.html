@@ -20,14 +20,14 @@
         <div class="row fit-links"><a href="{% url 'quick_fit' %}?new=1">Начать с пустой формы</a><a href="{% url 'quick_fit' %}">Пример из справочника</a></div>
         {% if form.errors %}<div class="alert alert--error" id="fit-errors" tabindex="-1" autofocus role="alert"><div>{% if form.files %}<p>Для повторной загрузки выберите файл ещё раз.</p>{% endif %}{% for field, errors in form.errors.items %}{% for error in errors %}<p>{{ error }}</p>{% endfor %}{% endfor %}</div></div>{% endif %}
         <div class="field"><label class="label" for="fit-system">Бинарная система <span class="hint">· необязательно</span></label>
-          <input class="input" id="fit-system" name="solution" maxlength="200" placeholder="Компонент 1 + компонент 2" value="{{ form.solution.value|default_if_none:'' }}" {% if form.solution.errors %}aria-invalid="true" aria-describedby="solution-error"{% endif %}>{% if form.solution.errors %}<div id="solution-error" class="field-error">{{ form.solution.errors }}</div>{% endif %}</div>
+          <input class="input" id="fit-system" name="solution" maxlength="200" placeholder="Компонент 1 + компонент 2" value="{{ form.solution.value|default_if_none:'' }}" {% if form.solution.errors %}aria-invalid="true" aria-describedby="solution-error"{% endif %}>{% if form.solution.errors %}<div id="solution-error" class="error-text">{{ form.solution.errors }}</div>{% endif %}</div>
         <div class="field"><label class="label" for="fit-temp">Температура, K</label>
-          <input class="input input--mono" id="fit-temp" name="temperature" inputmode="decimal" required placeholder="298,15" value="{{ form.temperature.value|default_if_none:'' }}" {% if form.temperature.errors %}aria-invalid="true" aria-describedby="temperature-error"{% endif %}>{% if form.temperature.errors %}<div id="temperature-error" class="field-error">{{ form.temperature.errors }}</div>{% endif %}</div>
+          <input class="input input--mono" id="fit-temp" name="temperature" inputmode="decimal" required placeholder="298,15" value="{{ form.temperature.value|default_if_none:'' }}" {% if form.temperature.errors %}aria-invalid="true" aria-describedby="temperature-error"{% endif %}>{% if form.temperature.errors %}<div id="temperature-error" class="error-text">{{ form.temperature.errors }}</div>{% endif %}</div>
         <div class="field"><label class="label" for="fit-points">x₂ и Gᴱ, Дж/моль</label>
-          <textarea class="textarea" id="fit-points" name="points" rows="8" spellcheck="false" placeholder="x2;GE&#10;0.2;320&#10;0.5;500" {% if form.points.errors %}aria-invalid="true" aria-describedby="points-help points-error"{% else %}aria-describedby="points-help"{% endif %}>{{ form.points.value|default_if_none:'' }}</textarea>{% if form.points.errors %}<div id="points-error" class="field-error">{{ form.points.errors }}</div>{% endif %}
+          <textarea class="textarea" id="fit-points" name="points" rows="8" spellcheck="false" placeholder="x2;GE&#10;0.2;320&#10;0.5;500" {% if form.points.errors %}aria-invalid="true" aria-describedby="points-help points-error"{% else %}aria-describedby="points-help"{% endif %}>{{ form.points.value|default_if_none:'' }}</textarea>{% if form.points.errors %}<div id="points-error" class="error-text">{{ form.points.errors }}</div>{% endif %}
           <p class="hint" id="points-help">Вставьте 2–500 строк из таблицы. x₂ — мольная доля второго компонента, от 0 до 1 без границ.</p></div>
         <div class="field"><label class="label" for="fit-file">Или загрузите CSV</label>
-          <input class="file-input" id="fit-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" {% if form.file.errors %}aria-invalid="true" aria-describedby="fit-file-help file-error"{% else %}aria-describedby="fit-file-help"{% endif %}>{% if form.file.errors %}<div id="file-error" class="field-error">{{ form.file.errors }}</div>{% endif %}
+          <input class="file-input" id="fit-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" {% if form.file.errors %}aria-invalid="true" aria-describedby="fit-file-help file-error"{% else %}aria-describedby="fit-file-help"{% endif %}>{% if form.file.errors %}<div id="file-error" class="error-text">{{ form.file.errors }}</div>{% endif %}
           <span class="hint" id="fit-file-help">UTF-8, до 1 МБ. Точки из файла заменят введённые строки.</span></div>
         <button class="btn btn--primary btn--block" type="submit">Подобрать параметры</button>
       </div>
@@ -47,10 +47,12 @@
     </dl>
     <div class="fit-body">
       <p id="fit-edited" class="alert alert--info" role="status" hidden>Исходные данные изменены. Запустите подбор, чтобы обновить результат.</p>
-      <div id="fit-switch" class="fit-switch" role="group" aria-label="Вид графика" hidden>
+      <div id="fit-switch" class="row fit-toolbar" hidden>
+        <div class="fit-switch" role="group" aria-label="Вид графика">
         <button type="button" aria-pressed="true" data-plot="curve">Изотерма</button>
         <button type="button" aria-pressed="false" data-plot="residuals">Остатки</button>
-        <button type="button" id="fit-png">Скачать PNG</button><button type="button" id="fit-reset">Сбросить масштаб</button>
+        </div>
+        <button class="btn btn--sm" type="button" id="fit-png">Скачать PNG</button><button class="btn btn--sm" type="button" id="fit-reset">Сбросить масштаб</button>
       </div>
       <div data-src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" id="fit-plot" class="chart" hidden></div>
       <p class="fit-worst">Наибольшее |ΔGᴱ| <strong>{{ worst.abs|floatformat:2 }} Дж/моль</strong> при x₂ = {{ worst.x2|floatformat:"-5" }}.</p>
