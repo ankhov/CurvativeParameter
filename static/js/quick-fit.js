@@ -5,7 +5,7 @@ const chart = document.getElementById("fit-plot");
 const controls = document.getElementById("fit-switch");
 
 function show(mode) {
-  for (const button of controls.querySelectorAll("button")) {
+  for (const button of controls.querySelectorAll("[data-plot]")) {
     button.setAttribute("aria-pressed", String(button.dataset.plot === mode));
   }
   if (mode === "curve") return pointsChart(chart, rows, curve, "Модель Маргулеса", "Исходные точки");
@@ -18,13 +18,25 @@ function show(mode) {
   }));
 }
 
-if (window.Plotly) {
+function enableChart() {
   chart.hidden = controls.hidden = false;
   controls.addEventListener("click", e => {
     if (e.target.dataset.plot) show(e.target.dataset.plot);
   });
   show("curve");
+  new ResizeObserver(() => Plotly.Plots.resize(chart)).observe(chart);
 }
+const observer = new IntersectionObserver(entries => {
+  if (!entries.some(entry => entry.isIntersecting)) return;
+  observer.disconnect();
+  const script = document.createElement("script");
+  script.src = chart.dataset.src;
+  script.onload = enableChart;
+  document.head.append(script);
+});
+observer.observe(document.querySelector(".fit-body"));
+document.getElementById("fit-png").onclick = () => Plotly.downloadImage(chart, {format: "png", filename: "isotherm"});
+document.getElementById("fit-reset").onclick = () => Plotly.relayout(chart, {"xaxis.range": [0, 1], "yaxis.autorange": true});
 const transfer = document.getElementById("transfer-fit");
 const note = document.getElementById("transfer-note");
 transfer.hidden = note.hidden = false;
@@ -42,6 +54,8 @@ transfer.addEventListener("click", () => {
 });
 document.getElementById("quick-form").addEventListener("input", () => {
   document.getElementById("fit-edited").hidden = false;
+  transfer.form.elements.output.textContent = "Скачать предыдущий результат";
   transfer.disabled = true;
+  document.querySelector("#check-pressure").disabled = true;
   note.textContent = "Чтобы перенести изменённые данные, сначала обновите подбор.";
 });

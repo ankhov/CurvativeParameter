@@ -2,6 +2,8 @@
 {% load static %}
 {% block title %}{% if selected %}{{ name }} · {% endif %}Справочник{% endblock %}
 {% block head %}
+{% include "_public_meta.html" with title="Справочник по термодинамике бинарных смесей" description="Изучайте изотермы бинарных смесей, параметры Маргулеса и данные о давлении. Откройте экспериментальные точки для собственного расчёта." %}
+
 <link rel="stylesheet" href="{% static 'css/reference.css' %}?v=4">
 {% if selected and graph %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endif %}
 {% endblock %}

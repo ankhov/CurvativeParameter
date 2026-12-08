@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
@@ -17,6 +19,15 @@ class Table(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def comparison_label(self):
+        title = self.title.strip() or self.solution.strip() or "Изотерма"
+        # Imported series often already end with the temperature, sometimes without K.
+        suffix = re.search(r"(?<![\w.,])([0-9]+(?:[.,][0-9]+)?)\s*[KК]?\s*\)?$", title, re.I)
+        if suffix and float(suffix[1].replace(",", ".")) == self.temperature:
+            return title
+        return f"{title} · {self.temperature:g} K"
 
     def xy(self):
         pts = list(self.points.values_list("x_value", "y_value"))
@@ -49,6 +60,7 @@ class CalculationResult(models.Model):
     algorithm = models.CharField(max_length=100)
     param_a = models.FloatField()
     param_b = models.FloatField()
+    converged = models.BooleanField(null=True)
     iterations = models.IntegerField()
     average_op = models.FloatField(null=True)  # средняя относительная погрешность, %
     exec_time = models.FloatField()
@@ -75,3 +87,18 @@ class ReferenceEntry(models.Model):
 
     class Meta:
         ordering = ["system", "temperature"]
+
+
+class FitEvent(models.Model):
+    utm_source = models.CharField(max_length=64, blank=True, default="")
+    utm_medium = models.CharField(max_length=64, blank=True, default="")
+    utm_campaign = models.CharField(max_length=64, blank=True, default="")
+    journey = models.UUIDField()
+    action_id = models.UUIDField()
+    scenario = models.CharField(max_length=8)
+    event = models.CharField(max_length=16)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["journey", "action_id", "event"],
+                                               name="unique_fit_action_event")]

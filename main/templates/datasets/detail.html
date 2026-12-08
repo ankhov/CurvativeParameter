@@ -1,41 +1,38 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ table.title }}{% endblock %}
-{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/dataset-detail.css' %}"><script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a> / {{ table.title }}</nav>
+    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a></nav>
     <h1>{{ table.title }}</h1>
     <div class="meta-list">
-      {% if table.solution %}<span>Система: <b>{{ table.solution }}</b></span>{% endif %}
+      {% if table.solution and table.solution not in table.title %}<span>Система: <b>{{ table.solution }}</b></span>{% endif %}
       <span>T = <b>{{ table.temperature|floatformat:2 }} K</b></span>
       <span>Точек: <b>{{ points|length }}</b></span>
       {% if not table.owner_id %}<span class="badge">общий набор</span>{% endif %}
     </div>
   </div>
   <div class="row">
-    <a class="btn btn--convert" href="{% url 'crosscheck' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
-    {% if can_edit %}
-    <form method="post" action="{% url 'dataset_delete' table.pk %}" data-confirm="Удалить набор «{{ table.title }}»? Сохранённые результаты останутся в истории без привязки к набору.">
-      {% csrf_token %}
-      <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} Удалить</button>
-    </form>
-    {% endif %}
     <a class="btn btn--primary" href="{% url 'calculate' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="play" %} Рассчитать</a>
   </div>
 </div>
 
-<div class="grid grid--sidebar-r">
+<div class="dataset-workspace">
   <section class="card">
     <div class="card__head"><h2>Изотерма G<sup>E</sup>(x<sub>2</sub>)</h2><span class="small faint" id="eval-caption">экспериментальные точки</span></div>
     <div class="card__body"><div class="chart" id="dataset-chart"></div></div>
-  </section>
-
-  <form class="card" id="eval-form" method="post" action="{% url 'api_evaluate' table.pk %}" novalidate>
+  <nav class="card__foot row" aria-label="Анализ изотермы">
+    <a class="btn btn--analysis" href="{% url 'compare_isotherms' table.pk %}">{% include "_icon.html" with name="flask" %} Сравнить изотермы</a>
+    {% include "_crosscheck_button.html" with dataset_id=table.pk only %}
+  </nav>
+  <details class="dataset-disclosure"{% if prefill.a12 and prefill.a21 %} open{% endif %}>
+    <summary>Проверить свои параметры A₁₂ и A₂₁</summary>
+  <form id="eval-form" method="post" action="{% url 'api_evaluate' table.pk %}" novalidate>
     {% csrf_token %}
-    <div class="card__head"><h2>Проверка параметров</h2></div>
+
     <div class="card__body">
       <p class="small muted" style="margin-bottom:16px">Введите A<sub>12</sub>, A<sub>21</sub> (например, из статьи или справочника), чтобы сравнить модель с этим экспериментом.</p>
       <div class="input-group">
@@ -51,14 +48,13 @@
       <div id="eval-output" aria-live="polite" style="margin-top:16px"></div>
     </div>
     <div class="card__foot">
-      <button class="btn btn--block" type="submit" id="eval-submit">Построить модель</button>
+      <button class="btn" type="submit" id="eval-submit">Построить модель</button>
     </div>
   </form>
-</div>
-
-<div class="grid grid--2" style="margin-top:20px">
-  <section class="card card--flush">
-    <div class="card__head"><h2>Экспериментальные точки</h2></div>
+  </details>
+  </section>
+  <details class="card dataset-disclosure">
+    <summary>Экспериментальные точки ({{ points|length }})</summary>
     <div class="card__body table-wrap table-scroll" tabindex="0" role="region" aria-label="Экспериментальные точки">
       <table class="table table--compact">
         <thead><tr><th class="num">№</th><th class="num">Мольная доля<span class="column-unit">x₂</span></th><th class="num">Энергия Gᴱ<span class="column-unit">Дж/моль</span></th></tr></thead>
@@ -69,9 +65,9 @@
         </tbody>
       </table>
     </div>
-  </section>
+  </details>
 
-  <section class="card card--flush">
+  <section class="card{% if results %} card--flush{% endif %}">
     <div class="card__head"><h2>Мои расчёты по этому набору</h2></div>
     {% if results %}
     <div class="card__body table-wrap">
@@ -90,12 +86,16 @@
       </table>
     </div>
     {% else %}
-    <div class="empty" style="padding:36px 20px">
-      <p>Расчётов пока нет.</p>
-      <a class="btn btn--sm" href="{% url 'calculate' %}?dataset={{ table.pk }}">Рассчитать параметры</a>
-    </div>
+    <p class="card__body muted">Расчётов пока нет.</p>
     {% endif %}
   </section>
+    {% if can_edit %}
+    <form method="post" action="{% url 'dataset_delete' table.pk %}" data-confirm="Удалить набор «{{ table.title }}»? Сохранённые результаты останутся в истории без привязки к набору.">
+      {% csrf_token %}
+      <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} Удалить</button>
+    </form>
+    {% endif %}
+
 </div>
 
 {{ dataset_json|json_script:"dataset-data" }}

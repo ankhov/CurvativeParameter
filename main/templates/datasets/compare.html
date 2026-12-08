@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Сравнение изотерм{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/isotherm-comparison.css' %}">{% if series %}<script defer src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}"></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a> / <a href="{% url 'dataset_detail' first.pk %}">Карточка набора</a></nav>
+  <h1>Сравнение изотерм</h1>
+</div></div>
+<form class="card comparison-setup" method="get" id="compare-form">
+  <div class="comparison-pair">
+    <section class="comparison-source">
+      <h2>Исходная изотерма</h2>
+      <p>{{ first.comparison_label }}</p>
+      {% if first.solution and first.solution not in first.title %}<small class="hint">{{ first.solution }}</small>{% endif %}
+    </section>
+    <div class="comparison-selection stack">
+      {% if choices %}
+      <div class="field"><label class="label" for="second-series">Изотерма при другой температуре</label>
+        <select class="select" id="second-series" name="second" required><option value="">Выберите набор</option>
+          {% for t in choices %}<option value="{{ t.pk }}" data-system="{% if t.solution and t.solution not in t.title %}{{ t.solution }}{% endif %}" {% if second.pk == t.pk %}selected{% endif %}>{{ t.comparison_label }}</option>{% endfor %}
+        </select>
+        <small class="hint" id="second-system">{% if second.solution and second.solution not in second.title %}{{ second.solution }}{% endif %}</small>
+      </div>
+      <label class="comparison-confirm"><input type="checkbox" name="ordered" value="yes" required {% if series %}checked{% endif %}> <span>Это одна смесь, и x₂ обозначает один и тот же компонент.</span></label>
+      {% if error %}<p class="error-text" role="alert">{{ error }}</p>{% endif %}
+      <button class="btn btn--primary">{% include "_icon.html" with name="chart" %} Сравнить изотермы</button>
+      {% else %}<p>Для сравнения нужен ещё один набор при другой температуре.</p><a class="btn" href="{% url 'dataset_create' %}">Добавить набор</a>{% endif %}
+    </div>
+  </div>
+</form>
+{% if series %}
+<section class="card" id="comparison-result"><div class="card__head"><h2>Gᴱ и параметры Маргулеса</h2></div><div class="card__body stack">
+{% if lower < upper %}<p>Общий диапазон измеренных составов: {{ lower }} ≤ x₂ ≤ {{ upper }}. На графике он выделен фоном.</p>
+{% elif lower == upper %}<p>Диапазоны составов соприкасаются при x₂ = {{ lower }}.</p>
+{% else %}<p>Диапазоны измеренных составов не пересекаются.</p>{% endif %}
+<div class="chart" id="isotherm-comparison" hidden></div>
+<div class="table-wrap table-scroll" tabindex="0" aria-label="Параметры изотерм" role="region"><table class="table"><thead><tr><th>T, K</th><th>A₁₂</th><th>A₂₁</th><th>Диапазон x₂</th><th>Точек</th></tr></thead><tbody>
+{% for s in series %}<tr><td>{{ s.temperature }}</td><td>{{ s.a12|floatformat:5 }}</td><td>{{ s.a21|floatformat:5 }}</td><td>{{ s.xmin }} – {{ s.xmax }}</td><td>{{ s.x|length }}</td></tr>{% endfor %}
+</tbody></table></div></div></section>{{ series|json_script:"compare-data" }}
+{% endif %}{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/isotherm-comparison.js' %}"></script>{% endblock %}

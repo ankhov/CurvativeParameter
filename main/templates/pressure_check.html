@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static l10n %}
+{% block title %}Проверка прогноза давления{% endblock %}
+{% block head %}{% if plot %}<script defer src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}"></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Проверка прогноза давления</h1>
+<p class="lead">{{ model.system|default:"Исходная изотерма" }} · {{ model.temperature }} K</p>
+<p>A₁₂ = {{ model.a12|floatformat:"-6" }}, A₂₁ = {{ model.a21|floatformat:"-6" }}. Параметры зафиксированы по Gᴱ при x₂ от {{ model.xmin }} до {{ model.xmax }}.</p></div></div>
+<div class="grid grid--sidebar">
+<form data-temperature="{{ model.temperature|unlocalize }}" class="card" method="post" action="{% url 'pressure_check' %}#prediction">
+  {% csrf_token %}<input type="hidden" name="model" value="{{ token }}"><input type="hidden" name="check" value="1">
+  <div class="card__head"><h2>Данные давления</h2></div>
+  <div class="card__body stack">
+    <p>Используйте независимую серию при {{ model.temperature }} K с тем же порядком компонентов. x₂ — мольная доля второго компонента в жидкости.</p>
+    {% if form.non_field_errors %}<div class="alert alert--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <div class="field">
+        <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<span class="error-text">{{ error }}</span>{% endfor %}
+        {% if field.help_text %}<small class="hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+      </div>
+      {% if field.name == "p2" %}{% include "_saturation_picker.html" %}{% endif %}
+    {% endfor %}
+    <button class="btn btn--primary btn--block" type="submit">Сравнить прогноз с измерениями</button>
+  </div>
+</form>
+<section class="card" id="prediction"><div class="card__body stack">
+<h2>Прогноз и эксперимент</h2>
+<p>Модифицированный закон Рауля предполагает однородную жидкость и идеальный пар. Расхождение может зависеть как от модели, так и от точности исходных давлений насыщения.</p>
+{% if plot %}
+<p><strong>RMSE давления: {{ rmse|floatformat:"-5" }} кПа</strong> · Измерений: {{ rows|length }}.</p>
+<div class="chart" id="pressure-validation-chart" hidden></div>
+{% if plot.u != None %}<p>Указанная неопределённость измерений: ±{{ plot.u }} кПа.</p>{% endif %}
+<div class="table-wrap table-scroll" tabindex="0" aria-label="Результаты проверки" role="region">
+<table class="table"><thead><tr><th>x₂</th><th>P измеренное, кПа</th><th>P модели, кПа</th><th>Модель − опыт, кПа</th><th>Область подбора Gᴱ</th></tr></thead>
+<tbody>{% for x,p,predicted,delta in rows %}<tr><td>{{ x }}</td><td>{{ p }}</td><td>{{ predicted|floatformat:"-5" }}</td><td>{{ delta|floatformat:"-5" }}</td><td>{% if x < model.xmin or x > model.xmax %}Экстраполяция{% else %}В диапазоне{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{{ plot|json_script:"pressure-validation-data" }}
+{% else %}<p>После ввода измерений здесь появятся прогноз и отклонения в кПа.</p>{% endif %}
+</div></section></div>
+{% endblock %}
+{% block scripts %}{% if plot %}<script type="module" src="{% static 'js/pressure-validation.js' %}"></script>{% endif %}{% endblock %}

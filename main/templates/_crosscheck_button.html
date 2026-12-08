@@ -1,0 +1,1 @@
+<a class="btn btn--analysis"{% if button_id %} id="{{ button_id }}"{% endif %} href="{% url 'crosscheck' %}{% if dataset_id %}?dataset={{ dataset_id }}{% endif %}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>

@@ -1,0 +1,24 @@
+.dataset-workspace { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.dataset-workspace .chart { height: clamp(270px, 35vw, 420px); contain: inline-size; overflow: hidden; }
+.dataset-workspace .card__head { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .dataset-workspace nav .btn--analysis { width: 100%; }
+}
+.dataset-disclosure > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem 1.25rem; min-height: 48px; cursor: pointer; list-style: none;
+  color: var(--text); font-weight: 600; border-radius: inherit;
+}
+.dataset-disclosure > summary::-webkit-details-marker { display: none; }
+.dataset-disclosure > summary::after {
+  content: ""; flex: 0 0 .5rem; height: .5rem; border: solid var(--accent);
+  border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.dataset-disclosure[open] > summary::after { transform: rotate(225deg); }
+.dataset-disclosure > summary:hover, .dataset-disclosure[open] > summary { background: var(--surface-2); }
+.dataset-disclosure > summary:focus-visible { outline-offset: -3px; }
+.dataset-disclosure[open] > summary { border-bottom: 1px solid var(--border); border-radius: 0; }
+.dataset-workspace .card > .dataset-disclosure { border-top: 1px solid var(--border); }
+.dataset-workspace #eval-form .input-group, .dataset-workspace #eval-output { max-width: 42rem; }
+.dataset-workspace .card { min-width: 0; }
+.dataset-workspace .table-scroll { max-height: 24rem; }

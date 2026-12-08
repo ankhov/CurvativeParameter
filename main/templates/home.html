@@ -1,20 +1,22 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Главная{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
+{% block title %}Подбор параметров Маргулеса по изотерме{% endblock %}
+{% block head %}
+{% include "_public_meta.html" with title="Подбор параметров Маргулеса по изотерме" description="Введите температуру и экспериментальные точки избыточной энергии Гиббса. Получите параметры Маргулеса, график остатков и CSV без регистрации." %}
+<link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
 {% block content %}
 <section class="workbench">
   <div class="workbench__intro">
     <span class="home-kicker">Термодинамика бинарных растворов</span>
     <h1>Параметры <span>Маргулеса</span><br>по вашей изотерме</h1>
-    <p>Загрузите точки избыточной энергии Гиббса. Сервис подберёт параметры A<sub>12</sub> и A<sub>21</sub> и покажет, насколько точно модель описывает вашу смесь.</p>
+    <p>Введите температуру и точки Gᴱ или загрузите CSV. Получите параметры Маргулеса, график остатков и CSV с результатом. Разовый подбор доступен без аккаунта.</p>
     <div class="home-actions">
       {% if user.is_authenticated %}
         <a class="btn" href="{% url 'calculate' %}">Перейти к расчёту</a>
         <a class="home-secondary" href="{% url 'dataset_create' %}">Добавить данные</a>
       {% else %}
-        <a class="btn" href="{% url 'quick_fit' %}">Разобрать пример</a>
-        <a class="home-secondary" href="{% url 'reference' %}">Открыть справочник</a>
+        <a class="btn" href="{% url 'quick_fit' %}?new=1">Подобрать по своим данным</a>
+        <a class="home-secondary" href="{% url 'quick_fit' %}">Открыть пример</a>
       {% endif %}
     </div>
   </div>
@@ -50,9 +52,9 @@
 <section data-reveal>
   <div class="section-title"><h2>Работа с изотермой</h2></div>
   <div class="home-flow">
-    <article>{% include "_icon.html" with name="table" size=24 %}<h3><a href="{% url 'quick_fit' %}?new=1">Подобрать по своим точкам</a></h3><p>Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.</p></article>
-    <article>{% include "_icon.html" with name="flask" size=24 %}<h3><a href="{% url 'calculate' %}">Сравнить пять методов</a></h3><p>В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.</p></article>
-    <article>{% include "_icon.html" with name="chart" size=24 %}<h3><a href="{% url 'crosscheck' %}">Пересчитать Gᴱ и давление</a></h3><p>Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.</p></article>
+    <article><h3><a class="btn btn--analysis" href="{% url 'quick_fit' %}?new=1">{% include "_icon.html" with name="table" %} Подобрать по своим точкам</a></h3><p>Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.</p></article>
+    <article><h3><a class="btn btn--analysis" href="{% url 'calculate' %}">{% include "_icon.html" with name="flask" %} Сравнить пять методов</a></h3><p>В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.</p></article>
+    <article><h3>{% include "_crosscheck_button.html" only %}</h3><p>Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.</p></article>
   </div>
 </section>
 <section data-reveal class="home-library">

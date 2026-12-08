@@ -1,11 +1,16 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic import TemplateView
 
 from . import views
 from .forms import LoginForm
 
 urlpatterns = [
+    path("sitemap.xml", TemplateView.as_view(template_name="sitemap.xml", content_type="application/xml"), name="sitemap"),
+    path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain"), name="robots"),
     path("quick-fit/", views.quick_fit, name="quick_fit"),
+    path("quick-fit/pressure/", views.pressure_check, name="pressure_check"),
+    path("quick-fit/transfer/", views.quick_fit_transfer, name="quick_fit_transfer"),
     path("crosscheck/", views.crosscheck, name="crosscheck"),
     path("api/crosscheck/", views.api_crosscheck, name="api_crosscheck"),
     path("account/data/", views.account_data, name="account_data"),
@@ -18,6 +23,7 @@ urlpatterns = [
 
     path("datasets/", views.dataset_list, name="dataset_list"),
     path("datasets/new/", views.dataset_create, name="dataset_create"),
+    path("datasets/<int:pk>/compare/", views.compare_isotherms, name="compare_isotherms"),
     path("datasets/<int:pk>/", views.dataset_detail, name="dataset_detail"),
     path("datasets/<int:pk>/delete/", views.dataset_delete, name="dataset_delete"),
 

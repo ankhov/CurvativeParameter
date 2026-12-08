@@ -106,8 +106,8 @@ export function renderSingle(container, data) {
   const p = data.params;
   const ds = data.dataset;
   const nonConverged = data.converged === false
-    ? `<div class="alert alert--error"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg><div class="alert__body">Метод остановился по лимиту итераций, не достигнув критерия сходимости. Параметры могут быть неточными.</div></div>`
-    : "";
+    ? `<div class="alert alert--error"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg><div class="alert__body">Достигнут лимит итераций. Параметры получены до выполнения критерия остановки.</div></div>`
+    : `<p>${data.converged === true ? "Критерий остановки выполнен" : "Статус не сохранён"}</p>`;
   container.innerHTML = `
     <div class="stack" style="--gap:20px">
       <div class="row row--between">

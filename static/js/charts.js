@@ -47,7 +47,7 @@ const charts = new Map();
 export function draw(el, build) {
   charts.set(el, build);
   const { data, layout } = build();
-  window.Plotly.react(el, data, baseLayout(layout), config);
+  window.Plotly.react(el, data, baseLayout(layout), el.id === "fit-plot" ? { ...config, displayModeBar: false } : config);
 }
 
 document.addEventListener("themechange", () => {

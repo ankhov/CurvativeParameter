@@ -3,7 +3,9 @@ import io
 import json
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlencode
 
+from django.core import signing
 from django.contrib import messages
 from django import forms
 import numpy as np
@@ -19,8 +21,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 
-from . import thermo
-from .forms import MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, IsothermForm, RegisterForm, parse_points
+from . import fit_analytics, thermo
+from .forms import MAX_POINTS, MIN_POINTS, PressureCheckForm, DatasetForm, EvaluateForm, IsothermForm, RegisterForm, parse_points
 from .models import CalculationResult, Point, ReferenceEntry, Table
 from .security import limited_calculation
 
@@ -70,7 +72,7 @@ def result_payload(res):
         "metrics": res.metrics,
         "iterations": res.iterations,
         "exec_time": res.exec_time,
-        "converged": True,
+        "converged": res.converged,
         "history": res.history,
         "rows": res.table_data,
         "curve": None,
@@ -215,12 +217,54 @@ def dataset_create(request):
             table = Table.objects.create(owner=request.user, title=d["title"].strip(),
                                          solution=d["solution"].strip(), temperature=d["temperature"])
             Point.objects.bulk_create([Point(table=table, x_value=x, y_value=g) for x, g in d["parsed_points"]])
+            if request.GET.get("from") == "quick-fit":
+                fit_analytics.event(request.GET.get("fit_action"), "save")
         messages.success(request, f"Набор «{table.title}» сохранён: {len(d['parsed_points'])} точек.")
         if request.POST.get("after_save") == "compare":
             return redirect(f"{reverse('calculate')}?dataset={table.pk}&method=all")
         return redirect("dataset_detail", pk=table.pk)
     return render(request, "datasets/create.html", {"form": form, "min_points": MIN_POINTS, "max_points": MAX_POINTS,
                   "from_quick_fit": request.GET.get("from") == "quick-fit"})
+
+
+@login_required
+def compare_isotherms(request, pk):
+    first = get_visible_table(request.user, pk)
+    choices = visible_tables(request.user).exclude(pk=pk).exclude(temperature=first.temperature)
+    context = {"first": first, "choices": choices}
+    selected = request.GET.get("second")
+    if selected:
+        if not selected.isascii() or not selected.isdecimal() or len(selected) > 18:
+            raise Http404
+        second = get_object_or_404(choices, pk=int(selected))
+        context["second"] = second
+        if request.GET.get("ordered") != "yes":
+            context["error"] = "Подтвердите одинаковый состав смеси и порядок компонентов."
+        else:
+            series = []
+            for table in (first, second):
+                x, ge = table.xy()
+                points = [(a, b) for a, b in zip(x, ge) if 0 < a < 1]
+                if len(points) < 2:
+                    context["error"] = f"Для набора «{table.title}» нужны минимум две внутренние точки."
+                    break
+                x, ge = zip(*points)
+                try:
+                    with np.errstate(over="raise", invalid="raise"):
+                        a12, a21 = thermo.least_squares(x, ge, table.temperature)
+                        grid = np.linspace(min(x), max(x), 201)
+                        curve = thermo.ge_model(a12, a21, grid, table.temperature)
+                        if not np.isfinite(curve).all():
+                            raise ValueError
+                except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+                    context["error"] = f"Не удалось определить параметры набора «{table.title}». Проверьте составы и значения Gᴱ."
+                    break
+                series.append({"temperature": table.temperature, "x": x, "ge": ge, "grid": grid.tolist(),
+                               "curve": curve.tolist(), "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)})
+            else:
+                context.update(series=series, lower=max(s["xmin"] for s in series),
+                               upper=min(s["xmax"] for s in series))
+    return render(request, "datasets/compare.html", context)
 
 
 @login_required
@@ -286,7 +330,8 @@ def result_export(request, pk):
     res = get_object_or_404(CalculationResult, pk=pk, user=request.user)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["# " + res.title, csv_text(res.algorithm), f"A12={res.param_a}", f"A21={res.param_b}"])
+    w.writerow(["# " + res.title, csv_text(res.algorithm), f"A12={res.param_a}", f"A21={res.param_b}",
+                "converged=" + {True: "true", False: "false", None: "unknown"}[res.converged]])
     w.writerow(["x2", "GE_exp, J/mol", "GE_mod, J/mol", "abs_error, J/mol", "rel_error, %", "boundary"])
     for r in res.table_data:
         w.writerow([r["x2"], r["gexp"], r["gmod"], "" if r["abs"] is None else r["abs"],
@@ -320,7 +365,7 @@ def quick_fit(request):
     if request.method == "POST":
         return quick_fit_submit(request)
     if request.GET.get("new") == "1":
-        return render(request, "quick_fit.html", {"form": IsothermForm()})
+        return render(request, "quick_fit.html", {"form": IsothermForm(), "fit_action": fit_analytics.form_token(request, "own")})
     series = request.GET.get("series")
     if series is None:
         system, temperature = EXAMPLE_SYSTEM, 278.15
@@ -344,12 +389,16 @@ def quick_fit_submit(request):
     if form.is_valid():
         data = form.cleaned_data
         try:
-            return quick_fit_result(request, form, data["solution"], data["temperature"], data["parsed_points"])
+            response = quick_fit_result(request, form, data["solution"], data["temperature"], data["parsed_points"])
+            name = "export" if request.POST.get("output") == "csv" else "success"
+            fit_analytics.event(request.POST.get("fit_action"), name)
+            return response
         except (FloatingPointError, OverflowError, np.linalg.LinAlgError):
             form.add_error(None, "Расчёт выходит за численный диапазон. Проверьте значения и единицы.")
         except ValueError as error:
             form.add_error(None, error)
-    return render(request, "quick_fit.html", {"form": form})
+    fit_analytics.event(request.POST.get("fit_action"), "failure")
+    return render(request, "quick_fit.html", {"form": form, "fit_action": fit_analytics.form_token(request)})
 
 
 def quick_fit_result(request, form, system, temperature, points, from_reference=False):
@@ -369,10 +418,55 @@ def quick_fit_result(request, form, system, temperature, points, from_reference=
     points_text = "\n".join(f"{xi}; {gi}" for xi, gi in points)
     return render(request, "quick_fit.html", {
         "form": form, "system": system, "temperature": temperature, "points_text": points_text,
+        "pressure_model": signing.dumps({"system": system, "temperature": temperature,
+                                         "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)},
+                                        salt="main.pressure-check"),
         "a12": a12, "a21": a21, "metrics": metrics, "worst": max(measured, key=lambda r: r["abs"]),
         "plot": {"rows": measured, "curve": thermo.model_curve(a12, a21, temperature)},
+        "fit_action": fit_analytics.form_token(request, "example" if from_reference else None),
         "from_reference": from_reference, "martinez": from_reference and system == EXAMPLE_SYSTEM,
     })
+
+
+@require_http_methods(["GET"])
+@never_cache
+def quick_fit_transfer(request):
+    token = request.GET.get("fit_action", "")
+    fit_analytics.event(token, "transfer")
+    query = urlencode({"from": "quick-fit", "fit_action": token})
+    return redirect(f"{reverse('dataset_create')}?{query}")
+
+
+@never_cache
+@require_POST
+@limited_calculation
+def pressure_check(request):
+    token = request.POST.get("model", "")
+    try:
+        model = signing.loads(token, salt="main.pressure-check")
+    except signing.BadSignature:
+        return HttpResponse("Откройте проверку из результата быстрого подбора.", status=400)
+    form = PressureCheckForm(request.POST if "check" in request.POST else None)
+    context = {"form": form, "model": model, "token": token, "saturation": SATURATION}
+    if form.is_bound and form.is_valid():
+        data = form.cleaned_data
+        x, measured = np.array(data["points"]).T
+        grid = np.linspace(0, 1, 201)
+        args = (model["a12"], model["a21"])
+        try:
+            predicted = thermo.mixture_pressure(*args, x, data["p1"], data["p2"])
+            curve = thermo.mixture_pressure(*args, grid, data["p1"], data["p2"])
+            residual = predicted - measured
+            scale = max(1., np.max(np.abs(residual)))
+            rmse = float(scale * np.sqrt(np.mean((residual / scale) ** 2)))
+        except (FloatingPointError, OverflowError):
+            form.add_error(None, "Прогноз выходит за численный диапазон. Проверьте параметры и давления.")
+        else:
+            context.update(rmse=rmse, rows=list(zip(x, measured, predicted, residual)),
+                           plot={"grid": grid.tolist(), "curve": curve.tolist(), "x": x.tolist(),
+                                 "p": measured.tolist(), "u": data["uncertainty"],
+                                 "xmin": model["xmin"], "xmax": model["xmax"]})
+    return render(request, "pressure_check.html", context)
 
 
 def reference(request):
@@ -482,7 +576,7 @@ def api_calculate(request):
         user=request.user, table=table, title=table.title, method=method, algorithm=data["method_label"],
         param_a=data["params"]["a12"], param_b=data["params"]["a21"], iterations=data["iterations"],
         average_op=data["metrics"]["mean_rel"], exec_time=data["exec_time"], table_data=data["rows"],
-        metrics=data["metrics"], history=data["history"],
+        metrics=data["metrics"], history=data["history"], converged=data["converged"],
     )
     data.update({"mode": "single", "result_id": res.id, "dataset": dataset})
     return JsonResponse(data)

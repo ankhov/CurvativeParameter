@@ -106,3 +106,10 @@ if not DEBUG:
     LOGGING["loggers"]["django.server"] = {"handlers": ["discard"], "propagate": False}
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+
+FIT_ANALYTICS = os.environ.get("FIT_ANALYTICS", "0") == "1"
+
+# Allowed (source, medium, campaign) tuples for links to quick fit.
+FIT_UTM_LINKS = {("telegram", "chat", "demo"), ("presentation", "qr", "demo")}
+
+PUBLIC_ORIGIN = os.environ.get("PUBLIC_ORIGIN", "https://curvativeparameter.ru").rstrip("/")

@@ -1,3 +1,7 @@
+from functools import partial
+from unittest.mock import patch
+
+from main import thermo
 from django.contrib.auth.models import Permission, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.forms import ValidationError
@@ -206,6 +210,28 @@ class CalculationApiTests(TestCase):
         self.assertEqual(export["Content-Type"], "text/csv; charset=utf-8")
         self.assertEqual(export.content.decode("utf-8-sig").count("\n"), len(X) + 4)
 
+    def test_stopping_status_round_trip(self):
+        for budget, expected, label, code in (
+            (1, False, "Достигнут лимит итераций", "false"),
+            (200_000, True, "Критерий остановки выполнен", "true"),
+        ):
+            with self.subTest(budget=budget), patch("main.views.thermo.optimize",
+                    partial(thermo.optimize, max_iter=budget)):
+                data = self.client.post(reverse("api_calculate"),
+                                        {"dataset": self.table.pk, "method": "gauss"}).json()
+                self.assertIs(data["converged"], expected)
+                pk = data["result_id"]
+                self.assertContains(self.client.get(reverse("result_list")), label)
+                detail = self.client.get(reverse("result_detail", args=[pk]))
+                self.assertIs(detail.context["result_json"]["converged"], expected)
+                export = self.client.get(reverse("result_export", args=[pk]))
+                self.assertIn("converged=" + code, export.content.decode("utf-8-sig").splitlines()[0])
+        CalculationResult.objects.filter(pk=pk).update(converged=None)
+        self.assertContains(self.client.get(reverse("result_list")), "Статус не сохранён")
+        detail = self.client.get(reverse("result_detail", args=[pk]))
+        self.assertIsNone(detail.context["result_json"]["converged"])
+        self.assertContains(self.client.get(reverse("result_export", args=[pk])), "converged=unknown")
+
     def test_compare_runs_all_methods_without_saving(self):
         data = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "all"}).json()
         self.assertEqual([r["method"] for r in data["runs"]],
@@ -313,3 +339,55 @@ class ReferenceTests(TestCase):
         self.assertEqual(self.client.get(reverse("reference"), {"system": "нет такой"}).status_code, 404)
         csv_text = self.client.get(reverse("reference_export")).content.decode("utf-8-sig")
         self.assertEqual(csv_text.strip().count("\n"), 128)
+
+class IsothermComparisonTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("researcher")
+        self.client.force_login(self.owner)
+        self.first = make_table(self.owner, points=False)
+        self.second = Table.objects.create(owner=self.owner, title="Серия 2", solution=self.first.solution,
+                                           temperature=T + 5)
+        for table, xs in [(self.first, [0.1, 0.3, 0.7]), (self.second, [0.2, 0.4, 0.8])]:
+            for x in xs:
+                Point.objects.create(table=table, x_value=x, y_value=thermo.ge_model(1, 2, x, table.temperature))
+        self.url = reverse("compare_isotherms", args=[self.first.pk])
+
+    def test_dataset_detail_shows_each_analysis_link_once(self):
+        page = self.client.get(reverse("dataset_detail", args=[self.first.pk]))
+        for url in (reverse("compare_isotherms", args=[self.first.pk]),
+                    f"{reverse('crosscheck')}?dataset={self.first.pk}"):
+            self.assertContains(page, f'href="{url}"', count=1)
+
+    def test_option_label_preserves_title_without_repeating_temperature(self):
+        self.first.temperature = 300.0
+        self.first.save()
+        self.second.temperature = 278.15
+        for title in ("1-Chlorobutane (1) + Ethanol (2) 278.15", "Серия · 278,15 K"):
+            self.second.title = title
+            self.second.save()
+            self.assertContains(self.client.get(self.url), f">{title}</option>")
+        self.second.title = "Контрольная серия"
+        self.assertEqual(self.second.comparison_label, "Контрольная серия · 278.15 K")
+
+    def test_fit_and_overlap_require_order_confirmation(self):
+        query = {"second": self.second.pk}
+        self.assertNotContains(self.client.get(self.url, query), "compare-data")
+        result = self.client.get(self.url, {**query, "ordered": "yes"})
+        self.assertContains(result, "compare-data")
+        self.assertEqual((result.context["lower"], result.context["upper"]), (0.2, 0.7))
+        for series in result.context["series"]:
+            self.assertAlmostEqual(series["a12"], 1)
+            self.assertAlmostEqual(series["a21"], 2)
+        self.second.points.filter(x_value__lt=0.8).delete()
+        Point.objects.create(table=self.second, x_value=0.9, y_value=50)
+        self.assertContains(self.client.get(self.url, {**query, "ordered": "yes"}), "не пересекаются")
+
+    def test_rejects_hidden_or_same_temperature_dataset(self):
+        self.second.temperature = T
+        self.second.save()
+        query = {"second": self.second.pk, "ordered": "yes"}
+        self.assertEqual(self.client.get(self.url, query).status_code, 404)
+        self.second.temperature = T + 5
+        self.second.owner = User.objects.create_user("other")
+        self.second.save()
+        self.assertEqual(self.client.get(self.url, query).status_code, 404)
