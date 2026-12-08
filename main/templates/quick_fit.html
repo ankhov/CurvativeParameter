@@ -47,10 +47,12 @@
     </dl>
     <div class="fit-body">
       <p id="fit-edited" class="alert alert--info" role="status" hidden>Исходные данные изменены. Запустите подбор, чтобы обновить результат.</p>
-      <div id="fit-switch" class="fit-switch" role="group" aria-label="Вид графика" hidden>
+      <div id="fit-switch" class="row fit-toolbar" hidden>
+        <div class="fit-switch" role="group" aria-label="Вид графика">
         <button type="button" aria-pressed="true" data-plot="curve">Изотерма</button>
         <button type="button" aria-pressed="false" data-plot="residuals">Остатки</button>
-        <button type="button" id="fit-png">Скачать PNG</button><button type="button" id="fit-reset">Сбросить масштаб</button>
+        </div>
+        <button class="btn btn--sm" type="button" id="fit-png">Скачать PNG</button><button class="btn btn--sm" type="button" id="fit-reset">Сбросить масштаб</button>
       </div>
       <div data-src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" id="fit-plot" class="chart" hidden></div>
       <p class="fit-worst">Наибольшее |ΔGᴱ| <strong>{{ worst.abs|floatformat:2 }} Дж/моль</strong> при x₂ = {{ worst.x2|floatformat:"-5" }}.</p>
