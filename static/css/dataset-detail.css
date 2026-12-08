@@ -1,7 +1,9 @@
 .dataset-workspace { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
 .dataset-workspace .chart { height: clamp(270px, 35vw, 420px); contain: inline-size; overflow: hidden; }
 .dataset-workspace .card__head { flex-wrap: wrap; }
-.dataset-analysis-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; }
+@media (max-width: 520px) {
+  .dataset-workspace nav .btn--analysis { width: 100%; }
+}
 .dataset-disclosure > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 1rem 1.25rem; min-height: 48px; cursor: pointer; list-style: none;

@@ -9,7 +9,7 @@
     <h1>Расчёт параметров A<sub>12</sub>, A<sub>21</sub></h1>
     <p class="lead">Подберите параметры Маргулеса по изотерме и сравните модель с экспериментом.</p>
   </div>
-  <a class="btn btn--convert" id="cross-link" href="{% url 'crosscheck' %}{% if selected %}?dataset={{ selected }}{% endif %}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
+  {% include "_crosscheck_button.html" with dataset_id=selected button_id="cross-link" only %}
 </div>
 
 {% if not tables %}

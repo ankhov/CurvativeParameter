@@ -52,9 +52,9 @@
 <section data-reveal>
   <div class="section-title"><h2>Работа с изотермой</h2></div>
   <div class="home-flow">
-    <article>{% include "_icon.html" with name="table" size=24 %}<h3><a href="{% url 'quick_fit' %}?new=1">Подобрать по своим точкам</a></h3><p>Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.</p></article>
-    <article>{% include "_icon.html" with name="flask" size=24 %}<h3><a href="{% url 'calculate' %}">Сравнить пять методов</a></h3><p>В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.</p></article>
-    <article>{% include "_icon.html" with name="chart" size=24 %}<h3><a href="{% url 'crosscheck' %}">Пересчитать Gᴱ и давление</a></h3><p>Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.</p></article>
+    <article><h3><a class="btn btn--analysis" href="{% url 'quick_fit' %}?new=1">{% include "_icon.html" with name="table" %} Подобрать по своим точкам</a></h3><p>Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.</p></article>
+    <article><h3><a class="btn btn--analysis" href="{% url 'calculate' %}">{% include "_icon.html" with name="flask" %} Сравнить пять методов</a></h3><p>В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.</p></article>
+    <article><h3>{% include "_crosscheck_button.html" only %}</h3><p>Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.</p></article>
   </div>
 </section>
 <section data-reveal class="home-library">

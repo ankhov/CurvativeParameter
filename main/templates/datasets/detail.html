@@ -25,8 +25,8 @@
     <div class="card__head"><h2>Изотерма G<sup>E</sup>(x<sub>2</sub>)</h2><span class="small faint" id="eval-caption">экспериментальные точки</span></div>
     <div class="card__body"><div class="chart" id="dataset-chart"></div></div>
   <nav class="card__foot row" aria-label="Анализ изотермы">
-    <a class="dataset-analysis-link" href="{% url 'compare_isotherms' table.pk %}">Сравнить изотермы</a>
-    <a class="dataset-analysis-link" href="{% url 'crosscheck' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="chart" %} Пересчёт энергии и давления</a>
+    <a class="btn btn--analysis" href="{% url 'compare_isotherms' table.pk %}">{% include "_icon.html" with name="flask" %} Сравнить изотермы</a>
+    {% include "_crosscheck_button.html" with dataset_id=table.pk only %}
   </nav>
   <details class="dataset-disclosure"{% if prefill.a12 and prefill.a21 %} open{% endif %}>
     <summary>Проверить свои параметры A₁₂ и A₂₁</summary>

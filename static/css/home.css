@@ -49,7 +49,6 @@
   border-radius: 14px;
   padding: clamp(18px, 2.5vw, 32px);
 }
-.home-flow svg { color: var(--accent); margin-bottom: 14px; }
 .home-flow h3 { font-size: 1.125rem; }
 .home-flow p, .home-library p { margin-top: .5rem; color: var(--text-2); font-size: 1rem; }
 .home-library {
