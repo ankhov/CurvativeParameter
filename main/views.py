@@ -462,7 +462,11 @@ def pressure_check(request):
         except (FloatingPointError, OverflowError):
             form.add_error(None, "Прогноз выходит за численный диапазон. Проверьте параметры и давления.")
         else:
-            context.update(rmse=rmse, rows=list(zip(x, measured, predicted, residual)),
+            largest = int(np.argmax(np.abs(residual)))
+            uncertainty = data["uncertainty"]
+            context.update(rmse=rmse, worst_x=x[largest], worst_delta=residual[largest],
+                           within=int(np.count_nonzero(np.abs(residual) <= uncertainty)) if uncertainty is not None else None,
+                           rows=list(zip(x, measured, predicted, residual)),
                            plot={"grid": grid.tolist(), "curve": curve.tolist(), "x": x.tolist(),
                                  "p": measured.tolist(), "u": data["uncertainty"],
                                  "xmin": model["xmin"], "xmax": model["xmax"]})

@@ -30,8 +30,9 @@
 <p>Модифицированный закон Рауля предполагает однородную жидкость и идеальный пар. Расхождение может зависеть как от модели, так и от точности исходных давлений насыщения.</p>
 {% if plot %}
 <p><strong>RMSE давления: {{ rmse|floatformat:"-5" }} кПа</strong> · Измерений: {{ rows|length }}.</p>
+<p>Наибольшее по модулю отклонение при x₂ = {{ worst_x }}. {% if worst_delta > 0 %}Прогноз выше измерения на {{ worst_delta|floatformat:"-5" }} кПа.{% elif worst_delta < 0 %}Разность «прогноз − измерение» составляет {{ worst_delta|floatformat:"-5" }} кПа.{% else %}Прогноз совпадает со всеми измерениями.{% endif %}</p>
 <div class="chart" id="pressure-validation-chart" hidden></div>
-{% if plot.u != None %}<p>Указанная неопределённость измерений: ±{{ plot.u }} кПа.</p>{% endif %}
+{% if plot.u != None %}<p>В пределах указанной неопределённости ±{{ plot.u }} кПа: {{ within }} из {{ rows|length }} измерений.</p>{% endif %}
 <div class="table-wrap table-scroll" tabindex="0" aria-label="Результаты проверки" role="region">
 <table class="table"><thead><tr><th>x₂</th><th>P измеренное, кПа</th><th>P модели, кПа</th><th>Модель − опыт, кПа</th><th>Область подбора Gᴱ</th></tr></thead>
 <tbody>{% for x,p,predicted,delta in rows %}<tr><td>{{ x }}</td><td>{{ p }}</td><td>{{ predicted|floatformat:"-5" }}</td><td>{{ delta|floatformat:"-5" }}</td><td>{% if x < model.xmin or x > model.xmax %}Экстраполяция{% else %}В диапазоне{% endif %}</td></tr>{% endfor %}</tbody></table></div>
