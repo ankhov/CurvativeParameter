@@ -262,8 +262,15 @@ def compare_isotherms(request, pk):
                 series.append({"temperature": table.temperature, "x": x, "ge": ge, "grid": grid.tolist(),
                                "curve": curve.tolist(), "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)})
             else:
-                context.update(series=series, lower=max(s["xmin"] for s in series),
-                               upper=min(s["xmax"] for s in series))
+                lower = max(s["xmin"] for s in series)
+                upper = min(s["xmax"] for s in series)
+                context.update(series=series, lower=lower, upper=upper)
+                if lower <= upper:
+                    compositions = np.linspace(lower, upper, 5 if lower < upper else 1)
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        enthalpy = thermo.interval_enthalpy(*series, compositions)
+                    if np.isfinite(enthalpy).all():
+                        context["enthalpy_rows"] = list(zip(compositions, enthalpy))
     return render(request, "datasets/compare.html", context)
 
 
