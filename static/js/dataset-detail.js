@@ -1,5 +1,5 @@
 import { pointsChart } from "./charts.js";
-import { esc, fmt, postForm, qualityBadge } from "./result-view.js";
+import { esc, fmt, postForm, rmseComparison } from "./result-view.js";
 
 const ds = JSON.parse(document.getElementById("dataset-data").textContent);
 const chartEl = document.getElementById("dataset-chart");
@@ -17,9 +17,24 @@ function draw() {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = new FormData(form);
-  for (const k of ["a12", "a21"]) body.set(k, String(body.get(k)).trim().replace(",", "."));
-  if (!body.get("a12") || !body.get("a21")) {
-    output.innerHTML = `<p class="error-text">Укажите оба параметра.</p>`;
+  let firstInvalid;
+  for (const field of form.querySelectorAll("input[inputmode=decimal]")) {
+    const value = field.value.trim().replace(",", ".");
+    const number = Number(value);
+    const message = !value ? "Введите значение параметра."
+      : !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ? "Введите число, например 1,25."
+      : Math.abs(number) > 50 ? "Допустимый диапазон — от −50 до 50." : "";
+    const error = document.getElementById(field.id + "-error");
+    error.textContent = message;
+    error.hidden = !message;
+    field.setAttribute("aria-describedby", message ? error.id : "parameter-hint");
+    field.setAttribute("aria-invalid", String(Boolean(message)));
+    if (message) firstInvalid ??= field;
+    body.set(field.name, value);
+  }
+  if (firstInvalid) {
+    output.replaceChildren();
+    firstInvalid.focus();
     return;
   }
   submit.disabled = true;
@@ -31,9 +46,10 @@ form.addEventListener("submit", async (e) => {
     caption.textContent = name;
     const m = data.metrics;
     output.innerHTML = `
-      <div class="stats" style="grid-template-columns:1fr 1fr">
-        <div class="stat"><div class="stat__label">δ̄ ${qualityBadge(m.mean_rel)}</div><div class="stat__value">${fmt(m.mean_rel, 2)}<span class="stat__unit">%</span></div></div>
-        <div class="stat"><div class="stat__label"><span class="nowrap">|ΔG<sup>E</sup>|</span></div><div class="stat__value">${fmt(m.mean_abs, 1)}<span class="stat__unit">Дж/моль</span></div></div>
+      <div class="stats">
+        <div class="stat"><div class="stat__label">Средняя отн. погрешность</div><div class="stat__value">${fmt(m.mean_rel, 2)}<span class="stat__unit">%</span></div></div>
+        <div class="stat"><div class="stat__label">Средняя абс. погрешность</div><div class="stat__value">${fmt(m.mean_abs, 1)}<span class="stat__unit">Дж/моль</span></div></div>
+        ${rmseComparison(m)}
       </div>`;
   } catch (err) {
     output.innerHTML = `<div class="alert alert--error" role="alert"><div class="alert__body">${esc(err.message)}</div></div>`;

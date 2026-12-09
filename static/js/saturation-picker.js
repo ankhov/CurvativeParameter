@@ -2,22 +2,21 @@ const form = document.getElementById("source-system").form;
 const fields = form.elements;
 const source = JSON.parse(document.getElementById("saturation-data").textContent);
 const notice = document.getElementById("source-status");
-let fromSource = false;
-document.querySelector("#source-system").addEventListener("change", () => {
-  if (fromSource) fields.p1.value = fields.p2.value = "";
-  fromSource = false;
+const sourcedFields = new Set();
+
+function clearSource() {
+  for (const field of sourcedFields) field.value = "";
+  sourcedFields.clear();
   notice.textContent = "";
+}
+
+document.querySelector("#source-system").addEventListener("change", () => {
+  clearSource();
   form.dispatchEvent(new Event("input", { bubbles: true }));
 });
-fields.temperature?.addEventListener("input", () => {
-  if (fromSource) {
-    fields.p1.value = fields.p2.value = "";
-    fromSource = false;
-  }
-  notice.textContent = "";
-});
+fields.temperature?.addEventListener("input", clearSource);
 for (const field of [fields.p1, fields.p2]) field.addEventListener("input", () => {
-  fromSource = false;
+  sourcedFields.delete(field);
   notice.textContent = "";
 });
 document.querySelector("#use-source").addEventListener("click", () => {
@@ -35,6 +34,7 @@ document.querySelector("#use-source").addEventListener("click", () => {
   form.dispatchEvent(new Event("input", { bubbles: true }));
   fields.p1.value = pair[0];
   fields.p2.value = pair[index];
-  fromSource = true;
+  sourcedFields.add(fields.p1);
+  sourcedFields.add(fields.p2);
   notice.textContent = `Подставлены давления при ${temperature.toLocaleString("ru-RU")} K.`;
 });

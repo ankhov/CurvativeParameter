@@ -34,15 +34,17 @@
     {% csrf_token %}
 
     <div class="card__body">
-      <p class="small muted" style="margin-bottom:16px">Введите A<sub>12</sub>, A<sub>21</sub> (например, из статьи или справочника), чтобы сравнить модель с этим экспериментом.</p>
+      <p class="small muted" id="parameter-hint" style="margin-bottom:16px">Оба параметра безразмерны, допустимые значения — от −50 до 50. Порядок компонентов в источнике параметров должен совпадать с порядком в наборе.</p>
       <div class="input-group">
         <div class="field">
           <label class="label" for="a12">A<sub>12</sub></label>
-          <input class="input input--mono" id="a12" name="a12" inputmode="decimal" required value="{{ prefill.a12 }}" placeholder="0.000">
+          <input class="input input--mono" id="a12" name="a12" inputmode="decimal" aria-describedby="parameter-hint" required value="{{ prefill.a12 }}" placeholder="0.000">
+          <span class="error-text" id="a12-error" hidden></span>
         </div>
         <div class="field">
           <label class="label" for="a21">A<sub>21</sub></label>
-          <input class="input input--mono" id="a21" name="a21" inputmode="decimal" required value="{{ prefill.a21 }}" placeholder="0.000">
+          <input class="input input--mono" id="a21" name="a21" inputmode="decimal" aria-describedby="parameter-hint" required value="{{ prefill.a21 }}" placeholder="0.000">
+          <span class="error-text" id="a21-error" hidden></span>
         </div>
       </div>
       <div id="eval-output" aria-live="polite" style="margin-top:16px"></div>

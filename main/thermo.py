@@ -255,7 +255,16 @@ def evaluate(a12, a21, x, g, temperature):
     rows.append({"x2": 1.0, "gexp": 0.0, "gmod": 0.0, "abs": None, "rel": None, "boundary": True})
 
     valid_rel = rel_err[nonzero]
+    try:
+        optimum = least_squares(x, g, temperature)
+    except ValueError:
+        minimum_rmse = None
+    else:
+        residual = ge_model(*optimum, x, temperature) - g
+        minimum_rmse = float(np.sqrt(np.mean(residual ** 2)))
+
     metrics = {
+        "minimum_rmse": minimum_rmse,
         "n": int(x.size),
         "mean_rel": float(valid_rel.mean()) if valid_rel.size else None,
         "max_rel": float(valid_rel.max()) if valid_rel.size else None,
