@@ -1,5 +1,5 @@
 import { pointsChart } from "./charts.js";
-import { esc, fmt, postForm, qualityBadge } from "./result-view.js";
+import { esc, fmt, postForm, rmseComparison } from "./result-view.js";
 
 const ds = JSON.parse(document.getElementById("dataset-data").textContent);
 const chartEl = document.getElementById("dataset-chart");
@@ -32,8 +32,9 @@ form.addEventListener("submit", async (e) => {
     const m = data.metrics;
     output.innerHTML = `
       <div class="stats">
-        <div class="stat"><div class="stat__label">Средняя отн. погрешность ${qualityBadge(m.mean_rel)}</div><div class="stat__value">${fmt(m.mean_rel, 2)}<span class="stat__unit">%</span></div></div>
+        <div class="stat"><div class="stat__label">Средняя отн. погрешность</div><div class="stat__value">${fmt(m.mean_rel, 2)}<span class="stat__unit">%</span></div></div>
         <div class="stat"><div class="stat__label">Средняя абс. погрешность</div><div class="stat__value">${fmt(m.mean_abs, 1)}<span class="stat__unit">Дж/моль</span></div></div>
+        ${rmseComparison(m)}
       </div>`;
   } catch (err) {
     output.innerHTML = `<div class="alert alert--error" role="alert"><div class="alert__body">${esc(err.message)}</div></div>`;

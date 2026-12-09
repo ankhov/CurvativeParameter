@@ -166,11 +166,7 @@ export function residualChart(el, runs) {
     layout: {
       showlegend: runs.length > 1,
       xaxis: axis(X2, { range: [0, 1] }),
-      yaxis: axis("(G<sup>E</sup><sub>мод</sub> − G<sup>E</sup><sub>эксп</sub>) / G<sup>E</sup><sub>эксп</sub>, %", { zerolinewidth: 1.5 }),
-      shapes: [7, -7].map((y) => ({
-        type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y,
-        line: { color: css("--warning"), width: 1, dash: "dot" },
-      })),
+      yaxis: axis("(G<sup>E</sup><sub>мод</sub> − G<sup>E</sup><sub>эксп</sub>) / |G<sup>E</sup><sub>эксп</sub>|, %", { zerolinewidth: 1.5 }),
     },
   }));
 }

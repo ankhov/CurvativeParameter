@@ -1,8 +1,6 @@
 // Отрисовка результата расчёта (одиночного и сравнения методов) из JSON API.
 import { convergenceChart, fitChart, methodColor, resize, residualChart } from "./charts.js";
 
-export const QUALITY_LIMIT = 7; // %, критерий научного руководителя
-
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[c]));
@@ -17,11 +15,10 @@ export function fmtTime(sec) {
   return sec < 1 ? `${fmt(sec * 1000, sec < 0.01 ? 2 : 1)} мс` : `${fmt(sec, 2)} с`;
 }
 
-export function qualityBadge(meanRel) {
-  if (meanRel === null || meanRel === undefined) return "";
-  return meanRel <= QUALITY_LIMIT
-    ? `<span class="badge badge--success" title="Средняя относительная погрешность не превышает ${QUALITY_LIMIT} %">≤ ${QUALITY_LIMIT} %</span>`
-    : `<span class="badge badge--warning" title="Средняя относительная погрешность больше ${QUALITY_LIMIT} %">&gt; ${QUALITY_LIMIT} %</span>`;
+export function rmseComparison(metrics) {
+  if (metrics.minimum_rmse == null || metrics.rmse == null) return "";
+  return stat("RMSE модели / минимум МНК на этих точках",
+    fmt(metrics.rmse, 2) + " / " + fmt(metrics.minimum_rmse, 2), "Дж/моль");
 }
 
 const stat = (label, value, unit = "", cls = "") =>
@@ -97,7 +94,7 @@ function chartCard(id, tabs) {
 
 const CHART_TABS = [
   ["fit", "Модель и эксперимент", ""],
-  ["residuals", "Отклонения", `Пунктир — граница ±${QUALITY_LIMIT} %.`],
+  ["residuals", "Отклонения", "Ноль соответствует совпадению модели с экспериментом."],
   ["convergence", "Сходимость", "Значение целевой функции F (среднеквадратичное отклонение Gᴱ) по итерациям; обе оси логарифмические."],
 ];
 
@@ -126,8 +123,9 @@ export function renderSingle(container, data) {
       <div class="stats">
         ${stat("A<sub>12</sub>", fmt(p.a12, 4), "", "stat--key")}
         ${stat("A<sub>21</sub>", fmt(p.a21, 4), "", "stat--key")}
-        ${stat(`Средняя отн. погрешность ${qualityBadge(m.mean_rel)}`, fmt(m.mean_rel, 2), "%")}
+        ${stat("Средняя отн. погрешность", fmt(m.mean_rel, 2), "%")}
         ${stat("Средняя абс. погрешность", fmt(m.mean_abs, 1), "Дж/моль")}
+        ${rmseComparison(m)}
         ${stat("Макс. отн. погрешность", fmt(m.max_rel, 2), "%")}
         ${stat("Итерации", (data.iterations ?? 0).toLocaleString("ru-RU"))}
         ${stat("Время", fmtTime(data.exec_time))}
