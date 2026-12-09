@@ -92,6 +92,7 @@ class QuickFitTests(TestCase):
                 "points": "x2;P\n0;11\n0.5;14\n1;21", "uncertainty": "0,2"}
         result = self.client.post(url, body)
         self.assertEqual(result.context["plot"]["u"], 0.2)
+        self.assertEqual(result.context["plot"]["residual"], [-1, 1, -1])
         self.assertEqual(result.context["within"], 0)
         self.assertEqual(result.context["worst_delta"], -1)
         self.assertAlmostEqual(result.context["rmse"], 1)

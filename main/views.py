@@ -475,7 +475,7 @@ def pressure_check(request):
                            within=int(np.count_nonzero(np.abs(residual) <= uncertainty)) if uncertainty is not None else None,
                            rows=list(zip(x, measured, predicted, residual)),
                            plot={"grid": grid.tolist(), "curve": curve.tolist(), "x": x.tolist(),
-                                 "p": measured.tolist(), "u": data["uncertainty"],
+                                 "p": measured.tolist(), "residual": residual.tolist(), "u": data["uncertainty"],
                                  "xmin": model["xmin"], "xmax": model["xmax"]})
     return render(request, "pressure_check.html", context)
 
