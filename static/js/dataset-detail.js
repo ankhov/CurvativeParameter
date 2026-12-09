@@ -17,9 +17,24 @@ function draw() {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = new FormData(form);
-  for (const k of ["a12", "a21"]) body.set(k, String(body.get(k)).trim().replace(",", "."));
-  if (!body.get("a12") || !body.get("a21")) {
-    output.innerHTML = `<p class="error-text">Укажите оба параметра.</p>`;
+  let firstInvalid;
+  for (const field of form.querySelectorAll("input[inputmode=decimal]")) {
+    const value = field.value.trim().replace(",", ".");
+    const number = Number(value);
+    const message = !value ? "Введите значение параметра."
+      : !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ? "Введите число, например 1,25."
+      : Math.abs(number) > 50 ? "Допустимый диапазон — от −50 до 50." : "";
+    const error = document.getElementById(field.id + "-error");
+    error.textContent = message;
+    error.hidden = !message;
+    field.setAttribute("aria-describedby", message ? error.id + " parameter-hint" : "parameter-hint");
+    field.setAttribute("aria-invalid", String(Boolean(message)));
+    if (message) firstInvalid ??= field;
+    body.set(field.name, value);
+  }
+  if (firstInvalid) {
+    output.replaceChildren();
+    firstInvalid.focus();
     return;
   }
   submit.disabled = true;
