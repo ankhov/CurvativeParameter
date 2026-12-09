@@ -27,7 +27,7 @@ form.addEventListener("submit", async (e) => {
     const error = document.getElementById(field.id + "-error");
     error.textContent = message;
     error.hidden = !message;
-    field.setAttribute("aria-describedby", message ? error.id + " parameter-hint" : "parameter-hint");
+    field.setAttribute("aria-describedby", message ? error.id : "parameter-hint");
     field.setAttribute("aria-invalid", String(Boolean(message)));
     if (message) firstInvalid ??= field;
     body.set(field.name, value);
