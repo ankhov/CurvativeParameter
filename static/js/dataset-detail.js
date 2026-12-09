@@ -31,9 +31,9 @@ form.addEventListener("submit", async (e) => {
     caption.textContent = name;
     const m = data.metrics;
     output.innerHTML = `
-      <div class="stats" style="grid-template-columns:1fr 1fr">
-        <div class="stat"><div class="stat__label">δ̄ ${qualityBadge(m.mean_rel)}</div><div class="stat__value">${fmt(m.mean_rel, 2)}<span class="stat__unit">%</span></div></div>
-        <div class="stat"><div class="stat__label"><span class="nowrap">|ΔG<sup>E</sup>|</span></div><div class="stat__value">${fmt(m.mean_abs, 1)}<span class="stat__unit">Дж/моль</span></div></div>
+      <div class="stats">
+        <div class="stat"><div class="stat__label">Средняя отн. погрешность ${qualityBadge(m.mean_rel)}</div><div class="stat__value">${fmt(m.mean_rel, 2)}<span class="stat__unit">%</span></div></div>
+        <div class="stat"><div class="stat__label">Средняя абс. погрешность</div><div class="stat__value">${fmt(m.mean_abs, 1)}<span class="stat__unit">Дж/моль</span></div></div>
       </div>`;
   } catch (err) {
     output.innerHTML = `<div class="alert alert--error" role="alert"><div class="alert__body">${esc(err.message)}</div></div>`;
