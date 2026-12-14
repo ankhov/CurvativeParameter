@@ -6,16 +6,29 @@ from django.utils import timezone
 
 
 class Table(models.Model):
-    """Экспериментальный набор: изотерма G^E(x2) одной бинарной системы."""
+    """Экспериментальный набор: изотерма Gᴱ или P одной бинарной системы."""
     owner = models.ForeignKey(User, null=True, blank=True, on_delete=models.CASCADE,
                               related_name="tables")  # null — общий набор, правит только staff
     title = models.CharField(max_length=200)
     solution = models.CharField("система", max_length=200, blank=True, default="")
     temperature = models.FloatField()
+    p1_sat = models.FloatField(null=True, blank=True)
+    p2_sat = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def saturation(self):
+        return [self.p1_sat, self.p2_sat] if self.p1_sat is not None else None
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(p1_sat__isnull=True, p2_sat__isnull=True)
+                           | models.Q(p1_sat__isnull=False, p2_sat__isnull=False, p1_sat__gt=0, p2_sat__gt=0)),
+                name="table_saturation_pair",
+            )
+        ]
 
     def __str__(self):
         return self.title
@@ -43,7 +56,7 @@ class Table(models.Model):
 class Point(models.Model):
     table = models.ForeignKey(Table, on_delete=models.CASCADE, related_name="points")
     x_value = models.FloatField()  # x2, мольная доля второго компонента
-    y_value = models.FloatField()  # G^E, Дж/моль
+    y_value = models.FloatField()  # Gᴱ, Дж/моль или P, кПа
 
     class Meta:
         ordering = ["x_value", "id"]
