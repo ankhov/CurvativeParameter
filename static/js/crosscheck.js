@@ -1,7 +1,7 @@
 import { translate } from "./locale.js";
 import { pending } from "./pending.js";
 import { crossChart } from "./charts.js?v=9";
-import { fmt, postForm } from "./result-view.js?v=10";
+import { fmt, postForm } from "./result-view.js?v=11";
 
 const form = document.querySelector("#cross-form");
 const fields = form.elements;
@@ -10,6 +10,12 @@ const results = document.querySelector("#cross-results");
 let revision = 0;
 let calculated;
 const empty = document.querySelector("#cross-empty");
+const warning = document.querySelector("#fit-warning");
+if (warning) {
+  form.addEventListener("input", () => {
+    warning.hidden = fields.a12.value !== fields.a12.defaultValue || fields.a21.value !== fields.a21.defaultValue;
+  });
+}
 
 function invalidate() {
   revision++;

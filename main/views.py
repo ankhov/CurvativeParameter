@@ -1,10 +1,12 @@
 import csv
+import hashlib
 import io
 import json
 import re
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode
+from uuid import UUID
 
 from django.core import signing
 from django.contrib import messages
@@ -14,8 +16,9 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Max, Min, Q
-from django.http import Http404, HttpResponse, JsonResponse
+from django.db.models import Count, FloatField, Max, Min, Q
+from django.db.models.functions import Cast, Coalesce
+from django.http import Http404, HttpResponse, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -25,7 +28,7 @@ from django.views.decorators.http import require_POST, require_http_methods
 from . import fit_analytics, thermo
 from .errors import error_response
 from .forms import (
-    MAX_POINTS, MIN_POINTS, DatasetForm, EvaluateForm, IsothermForm, PressureCheckForm,
+    MAX_POINTS, MIN_POINTS, DatasetForm, DecimalInput, EvaluateForm, IsothermForm, PressureCheckForm,
     PressureDatasetForm, RegisterForm, parse_points, validate_pressure_fit,
 )
 from .models import CalculationResult, Point, ReferenceEntry, Table
@@ -408,29 +411,70 @@ def calculate(request):
     })
 
 
+def history_params(request):
+    allowed = {"q", "kind", "method", "temperature", "order", "page"}
+    params = QueryDict(mutable=True)
+    for key, value in request.GET.items():
+        if key in allowed and value.strip():
+            params[key] = value.strip()[:200]
+    return params
+
+
+def history_suffix(params):
+    return "?" + params.urlencode() if params else ""
+
+
 @login_required
 def result_list(request):
-    results = CalculationResult.objects.filter(user=request.user).select_related("table").defer("history", "table_data")
-    query = request.GET.get("q", "").strip()[:200]
-    kind = request.GET.get("kind")
+    params = history_params(request)
+    results = (CalculationResult.objects.filter(user=request.user).select_related("table")
+               .defer("history", "table_data").annotate(
+                   temperature=Coalesce(Cast("metrics__energy__temperature", FloatField()),
+                                        Cast("metrics__pressure__temperature", FloatField()),
+                                        "table__temperature")))
+    query = params.get("q", "")
+    kind = params.get("kind")
+    method = params.get("method", "")
+    temperature = params.get("temperature", "")
+    temperature_error = False
     if query:
-        results = results.filter(Q(title__iregex=re.escape(query)) | Q(algorithm__iregex=re.escape(query)))
+        pattern = re.escape(query)
+        methods = METHOD_CHOICES + [("all", "Сравнение пяти методов")]
+        matching_methods = [key for key, label in methods if query.casefold() in ui(label).casefold()]
+        results = results.filter(Q(title__iregex=pattern) | Q(algorithm__iregex=pattern)
+                                 | Q(method__in=matching_methods)
+                                 | Q(solution__iregex=pattern) | Q(solution="", table__solution__iregex=pattern))
+    if temperature:
+        try:
+            value = DecimalInput(min_value=0.01, max_value=2000).clean(temperature)
+        except forms.ValidationError:
+            temperature_error = True
+            results = results.none()
+        else:
+            results = results.filter(temperature=value)
     if kind in ("pressure", "energy"):
         results = results.filter(metrics__has_key="pressure") if kind == "pressure" else results.exclude(metrics__has_key="pressure")
-    if request.GET.get("order") == "old":
-        results = results.order_by("created_at", "pk")
-    method = request.GET.get("method", "")
     if method:
         results = results.filter(method=method)
-    return render(request, "results/list.html",
-                  {"results": Paginator(results, 20).get_page(request.GET.get("page")),
-                   "methods": METHOD_CHOICES + [("all", "Сравнение")], "method": method, "q": query, "kind": kind})
+    if params.get("order") == "old":
+        results = results.order_by("created_at", "pk")
+    page = Paginator(results, 20).get_page(params.get("page"))
+    if "page" in params:
+        params["page"] = page.number
+    return render(request, "results/list.html", {
+        "results": page, "methods": METHOD_CHOICES + [("all", "Сравнение")],
+        "method": method, "q": query, "kind": kind, "temperature": temperature,
+        "temperature_error": temperature_error, "filtered": bool(method or query or kind or temperature),
+        "history_params": params, "history_suffix": history_suffix(params),
+    })
 
 
 @login_required
 def result_detail(request, pk):
     res = get_object_or_404(CalculationResult.objects.select_related("table"), pk=pk, user=request.user)
-    return render(request, "results/detail.html", {"result": res, "result_json": result_payload(res)})
+    return render(request, "results/detail.html", {
+        "result": res, "result_json": result_payload(res), "history_suffix": history_suffix(history_params(request)),
+    })
 
 
 @login_required
@@ -438,7 +482,7 @@ def result_detail(request, pk):
 def result_delete(request, pk):
     get_object_or_404(CalculationResult, pk=pk, user=request.user).delete()
     messages.success(request, "Результат удалён.")
-    return redirect("result_list")
+    return redirect(reverse("result_list") + history_suffix(history_params(request)))
 
 
 @login_required
@@ -755,10 +799,25 @@ def csv_response(text, filename):
 
 # ---------- JSON API ----------
 
+def replay_calculation(saved, request_hash, dataset):
+    if saved.request_hash != request_hash:
+        return json_error("Этот запуск уже сохранён с другими параметрами. Начните новый расчёт.", 409)
+    data = result_payload(saved)
+    if saved.method != "all":
+        data.update(mode="single", dataset={**dataset, "title": saved.title})
+    return JsonResponse(data)
+
+
 @api_login_required
 @require_POST
 @limited_calculation
 def api_calculate(request):
+    if request.POST.get("owner_id", str(request.user.pk)) != str(request.user.pk):
+        return json_error("Аккаунт изменился. Вернитесь в исходный аккаунт или обновите страницу.", 409)
+    try:
+        request_id = UUID(request.POST["request_id"]) if "request_id" in request.POST else None
+    except ValueError:
+        return json_error("Неверный идентификатор расчёта.")
     pk, method = request.POST.get("dataset", ""), request.POST.get("method", "")
     pressure = request.POST.get("mode") == "pressure"
     if not pk and request.POST.get("mode") == "energy":
@@ -792,36 +851,50 @@ def api_calculate(request):
             return json_error("В наборе меньше двух точек — расчёт невозможен.")
         dataset = dataset_payload(table, x, g)
 
+    if method != "all" and method not in thermo.METHODS:
+        return json_error("Выберите метод оптимизации.")
+
+    save = method != "all" or request.POST.get("save_comparison") == "1"
+    request_hash = ""
+    if request_id and save:
+        # Hash validated numbers, not raw CSV, localized labels or session fields.
+        inputs = [method, dataset.get("id"), dataset["temperature"], dataset.get("saturation"), x, g]
+        request_hash = hashlib.sha256(json.dumps(inputs, allow_nan=False).encode()).hexdigest()
+        previous = CalculationResult.objects.filter(user=request.user, request_id=request_id).first()
+        if previous:
+            return replay_calculation(previous, request_hash, dataset)
+
     if method == "all":
         runs = [run_method(dataset, key, x, g) for key in thermo.METHODS]
         snapshot = {"dataset": dataset, "runs": runs}
         response = {"mode": "compare", **snapshot}
-        if request.POST.get("save_comparison") == "1":
-            # Required scalar columns hold the reference run only. Display all runs from the snapshot.
-            base = runs[0]
-            conditions = {"temperature": dataset["temperature"]}
-            if pressure:
-                conditions["saturation"] = dataset["saturation"]
-            saved = CalculationResult.objects.create(
-                user=request.user, table=table, title=dataset["title"], method="all", algorithm="Сравнение пяти методов",
-                param_a=base["params"]["a12"], param_b=base["params"]["a21"], table_data=base["rows"],
-                iterations=sum(r["iterations"] for r in runs), exec_time=sum(r["exec_time"] for r in runs),
-                metrics={"pressure" if pressure else "energy": conditions}, history=snapshot,
-                converged=all(r["converged"] for r in runs))
-            response["result_id"] = saved.pk
-        return JsonResponse(response)
-    if method not in thermo.METHODS:
-        return json_error("Выберите метод оптимизации.")
+        if not save:
+            return JsonResponse(response)
+        # Scalar columns describe the reference run. The snapshot contains every method.
+        base = runs[0]
+        kind = "pressure" if pressure else "energy"
+        values = dict(algorithm="Сравнение пяти методов", history=snapshot, metrics={kind: base["metrics"][kind]},
+                      iterations=sum(r["iterations"] for r in runs), exec_time=sum(r["exec_time"] for r in runs),
+                      converged=all(r["converged"] for r in runs))
+    else:
+        base = run_method(dataset, method, x, g)
+        response = {"mode": "single", "dataset": dataset, **base}
+        values = dict(algorithm=base["method_label"], average_op=base["metrics"]["mean_rel"],
+                      metrics=base["metrics"], history=base["history"], iterations=base["iterations"],
+                      exec_time=base["exec_time"], converged=base["converged"])
 
-    data = run_method(dataset, method, x, g)
-    res = CalculationResult.objects.create(
-        user=request.user, table=table, title=dataset["title"], method=method, algorithm=data["method_label"],
-        param_a=data["params"]["a12"], param_b=data["params"]["a21"], iterations=data["iterations"],
-        average_op=data["metrics"]["mean_rel"], exec_time=data["exec_time"], table_data=data["rows"],
-        metrics=data["metrics"], history=data["history"], converged=data["converged"],
-    )
-    data.update({"mode": "single", "result_id": res.id, "dataset": dataset})
-    return JsonResponse(data)
+    values.update(table=table, title=dataset["title"], solution=dataset.get("solution", ""),
+                  method=method, table_data=base["rows"],
+                  param_a=base["params"]["a12"], param_b=base["params"]["a21"], request_hash=request_hash)
+    if request_id:
+        # Another worker may have committed the same request during optimization.
+        saved, created = CalculationResult.objects.get_or_create(
+            user=request.user, request_id=request_id, defaults=values)
+        if not created:
+            return replay_calculation(saved, request_hash, dataset)
+    else:
+        saved = CalculationResult.objects.create(user=request.user, **values)
+    return JsonResponse({**response, "result_id": saved.pk})
 
 
 @api_login_required

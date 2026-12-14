@@ -1,7 +1,7 @@
 import { translate } from "./locale.js";
 // Предпросмотр точек при вводе. Только для наглядности: окончательная проверка — на сервере.
 import { pointsChart } from "./charts.js?v=9";
-import { esc, fmt } from "./result-view.js?v=10";
+import { esc, fmt } from "./result-view.js?v=11";
 
 const textarea = document.getElementById("id_points");
 const pressure = Boolean(textarea.form.elements.p1);

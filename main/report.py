@@ -111,21 +111,32 @@ def report_docx(payload, runs, lang):
     else:
         paragraph(tr("Избыточная энергия Гиббса", "Excess Gibbs energy") + "    ·    Gᴱ = RT x₁ x₂ (x₁ A₁₂ + x₂ A₂₁)")
     rows = []
+    limited = []
     for run in runs:
         params, metrics = run["params"], run["metrics"]
         status = {True: tr("Да", "Yes"), False: tr("Нет", "No"), None: "—"}
         name = run["method_label"]
         if lang == "en":
             name = METHOD_NAMES.get(run["method"], name)
+        if run.get("converged") is False:
+            limited.append(name)
         rmse = metrics.get("rmse")
         rows.append([name, f'{params["a12"]:.7g}', f'{params["a21"]:.7g}',
                      f"{rmse:.6g}" if rmse is not None else "—", run["iterations"], status[run.get("converged")]])
     table([tr("Метод", "Method"), "A₁₂", "A₂₁", "RMSE, " + unit, tr("Итерации", "Iterations"),
            tr("Сходимость", "Converged")], rows, [2850, 1350, 1350, 1450, 1200, 1400], True)
+    if limited:
+        paragraph(tr("Достигнут лимит итераций", "Iteration limit reached") + " · " + ", ".join(limited),
+                  20, True)
+        paragraph(tr("Для этих методов критерий остановки не выполнен. Проверьте параметры перед пересчётом.",
+                     "These methods did not meet the stopping criterion. Check the parameters before reuse."), 18)
     paragraph(tr("Модель и эксперимент", "Model and experiment"), 25, True)
     paragraphs.append(DRAWING)
     paragraph(tr("Точки обозначают измерения. Цвета линий соответствуют методам в таблице.",
                  "Dots show measurements. Line colors match the methods in the table."), 18)
+    if points:
+        x = [point["x2"] for point in points]
+        paragraph(tr("Диапазон измерений", "Measured range") + f" · {min(x):.12g} ≤ x₂ ≤ {max(x):.12g}", 18)
     if len(runs) > 1:
         paragraph(tr("Близкие кривые могут перекрываться.", "Closely matching curves may overlap."), 18)
     paragraph(tr("Измерения", "Measurements"), 25, True)
@@ -168,9 +179,16 @@ def export_report(payload, kind, csv_data, lang="ru"):
             package.writestr("results.csv", csv_data)
             package.writestr("results.json", json.dumps(payload, ensure_ascii=False, indent=2))
             package.write(Path(__file__).with_name("replot.py"), "replot.py")
-            package.writestr("parameters.tex", "\n".join(
-                r"\[ A_{12} = " + f'{r["params"]["a12"]:.10f}' + r",\quad A_{21} = "
-                + f'{r["params"]["a21"]:.10f}' + r" \]" for r in runs))
+            formulas = []
+            for run in runs:
+                status = run.get("converged")
+                if status is not True:
+                    warning = "not converged" if status is False else "convergence unknown"
+                    formulas.append(r"\noindent\textbf{" + warning + r"}\par")
+                params = run["params"]
+                formulas.append(r"\[ A_{12} = " + f'{params["a12"]:.10f}' + r",\quad A_{21} = "
+                                + f'{params["a21"]:.10f}' + r" \]")
+            package.writestr("parameters.tex", "\n".join(formulas))
             package.writestr("README.txt", "Run python replot.py with Python 3 and matplotlib to recreate fit.svg.\n"
                              "The plot uses stored model curves. No optimization is rerun.\n"
                              "parameters.tex follows the method order in results.json.\n"

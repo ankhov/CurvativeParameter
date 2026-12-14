@@ -1,6 +1,6 @@
-import { translate } from "./locale.js";
+import { translate } from "./locale.js?v=2";
 import { pending } from "./pending.js";
-import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=10";
+import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=11";
 
 import { validate } from "./points.js?v=2";
 import { pointsChart } from "./charts.js?v=9";
@@ -78,8 +78,10 @@ if (replay) {
 selectSource();
 
 let revision = 0;
+let requestId;
 form.addEventListener("input", event => {
   if (event.target.name === "title") return;
+  requestId = null;
   revision++;
   if (languageNext) languageNext.value = originalNext;
   clearTimeout(timer);
@@ -97,7 +99,7 @@ function showError(message) {
   output.innerHTML = `
     <div class="alert alert--error" role="alert">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg>
-      <div class="alert__body"><div class="alert__title">${translate("Расчёт не выполнен")}</div>${esc(message)}
+      <div class="alert__body"><div class="alert__title">${translate("Не удалось получить результат")}</div>${esc(message)}
         <div style="margin-top:10px"><button class="btn btn--sm" type="button" data-retry>${translate("Повторить")}</button></div>
       </div>
     </div>`;
@@ -107,8 +109,14 @@ function showError(message) {
 form.addEventListener("submit", async (e) => {
   if (e.submitter?.id === "save-submit") return;
   e.preventDefault();
+  if (submit.disabled) return;
   const current = revision;
   const body = new FormData(form);
+  // Keep the same key for retries in this form until success or an edit.
+  requestId ??= crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+  body.set("request_id", requestId);
+  body.set("owner_id", document.body.dataset.owner);
   clearTimeout(timer);
   generation++;
   setBusy(true);
@@ -128,6 +136,7 @@ form.addEventListener("submit", async (e) => {
       return;
     }
     (data.mode === "compare" ? renderCompare : renderSingle)(output, data);
+    requestId = null;
     if (languageNext && data.result_id) languageNext.value = "/results/" + data.result_id + "/";
     if (matchMedia("(max-width:960px)").matches) {
       form.hidden = true;
@@ -138,6 +147,7 @@ form.addEventListener("submit", async (e) => {
       output.prepend(edit);
     }
   } catch (err) {
+    if (err.status === 409) requestId = null;
     if (current === revision) showError(err.message);
     else output.replaceChildren();
   } finally {

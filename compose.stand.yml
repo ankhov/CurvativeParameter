@@ -14,6 +14,12 @@ services:
       dockerfile: Dockerfile.stand
     command: ["sh", "-ec", "python manage.py migrate --noinput && exec gunicorn website.wsgi:application --bind unix:/run/curvative/web.sock --workers 1 --threads 4 --forwarded-allow-ips=''"]
     network_mode: none
+    healthcheck:
+      test: ["CMD", "python", "tools/stand_health.py"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     environment:
       DJANGO_DEBUG: "0"
       STAND_SOCKET: "1"
