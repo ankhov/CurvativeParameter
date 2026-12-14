@@ -1,83 +1,49 @@
+.home-flow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.home-flow article,.home-library { padding:24px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.home-flow .btn { font-size:17px; justify-content:flex-start; padding:0; text-align:left; min-height:0; border:0; color:var(--text); background:none; box-shadow:none; }
+.home-flow .btn:hover { text-decoration:underline; text-underline-offset:4px; }
+.home-flow p,.home-library p { margin-top:10px; color:var(--text-2); }
+.home-library { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; margin-top:20px; }
+main { padding-top:0; }
+.topbar {
+  background:#000; border-color:#303030;
+  --text:white; --text-2:#ddd; --text-3:#aaa; --surface:black; --surface-3:#292929; --border:#404040;
+  --surface-2:#222; --accent:white; --on-accent:black; --border-strong:#888;
+}
+main>.container { max-width:1600px; padding-inline:clamp(16px,5vw,80px); }
 .workbench {
-  background: radial-gradient(ellipse at 82% 20%, #3a6853, transparent 58%), #12382f;
-  box-shadow: 0 14px 40px -25px #1b674f;
+  position:relative; isolation:isolate; display:flex; align-items:center;
+  min-height:clamp(530px,calc(100svh - var(--header-h)),min(65vw,1000px));
+  background:black; color:white; box-shadow:0 0 0 100vmax black;
+  clip-path:inset(0 -100vmax);
 }
-.home-kicker {
-  display: block;
-  margin-bottom: 1.4rem;
-  font: .85rem var(--font-mono);
-  color: #c2e1ce;
+.workbench__intro { position:relative; z-index:1; padding-block:60px; }
+.workbench h1 { font-size:min(4.85vw,78px); font-weight:700; letter-spacing:-.055em; line-height:1.05; }
+.workbench__intro p { color:#bbb; margin:clamp(20px,2vw,32px) 0 clamp(28px,3.5vw,56px); font-size:clamp(18px,1.75vw,28px); max-width:32em; width:40vw; line-height:1.4; letter-spacing:-.018em; }
+.home-actions { display:flex; align-items:center; gap:clamp(18px,2.6vw,42px); flex-wrap:wrap; }
+.home-actions a { font-size:clamp(16px,1.45vw,22px); }
+.home-actions .btn { color:#111; background:white; border:none; height:clamp(48px,4.5vw,68px); padding-inline:1.35em; font-weight:600; }
+.home-actions .btn span { font-size:1.3em; margin-left:.35em; }
+.home-actions .btn:hover { background:#ddd; }
+.home-secondary,.home-secondary:hover { color:white; text-decoration:underline; text-underline-offset:6px; text-decoration-thickness:1px; }
+.workbench :focus-visible { outline:2px solid white; outline-offset:4px; }
+.liquid { position:absolute; right:-5%; height:min(100%,60vw); width:62%; background:center / contain no-repeat url('../images/liquid.webp'); }
+.liquid canvas { width:100%; height:100%; display:block; }
+.liquid button { position:absolute; bottom:4%; right:8%; width:40px; height:40px; border-radius:50%; border:1px solid #555; background:#000b; cursor:pointer; }
+.liquid button::after { content:''; display:block; margin:auto; width:5px; height:13px; border-inline:2px solid #ddd; }
+.liquid button.paused::after { width:0; height:0; border:7px solid transparent; border-left:11px solid white; border-right:0; }
+@media(max-width:900px) {
+  .home-flow { grid-template-columns:1fr; }
+  .workbench { min-height:60vw; }
 }
-.workbench h1 {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: clamp(2rem, 3.6vw, 3.3rem);
-  letter-spacing: -.04em;
-}
-.workbench h1 span { color: #daf0bc; }
-.workbench__intro > p { font-size: 1rem; }
-.home-secondary { text-decoration: underline; text-underline-offset: .3em; }
-.home-secondary:hover { color: #dbffad; }
-.home-actions .btn {
-  position: relative;
-  overflow: hidden;
-  padding-inline: 1.4rem;
-  border-radius: 2rem;
-}
-.isotherm-figure {
-  background: linear-gradient(150deg, #254f43, #16382f);
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 #ddffcd22, 0 16px 35px -24px #051e18;
-}
-.isotherm-figure figcaption { border-bottom: 1px solid #557567; padding-bottom: 12px; }
-.plot-key { gap: 8px 18px; }
-.plot-key span::before {
-  content: "";
-  display: inline-block;
-  vertical-align: middle;
-  width: 16px;
-  height: 2px;
-  margin-right: 6px;
-  background: #bceba7;
-}
-.plot-key span + span::before { width: 6px; height: 6px; border-radius: 50%; background: white; }
-.section-title h2, .home-library h2 { font: 400 clamp(1.6rem,3vw,2.25rem)/1.15 Georgia, serif; }
-.home-flow { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
-.home-flow article, .home-library {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: clamp(18px, 2.5vw, 32px);
-}
-.home-flow h3 { font-size: 1.125rem; }
-.home-flow p, .home-library p { margin-top: .5rem; color: var(--text-2); font-size: 1rem; }
-.home-library {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-top: 24px;
-  background: var(--accent-soft);
-}
-.brand:hover { color: var(--accent); }
-:is(a, button):focus-visible { box-shadow: 0 0 0 5px var(--accent-soft); }
-.workbench a:focus-visible { outline-color: #e5ffc8; box-shadow: 0 0 14px #cfffa555; }
-@media (max-width: 760px) {
-  .home-flow { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  a, button { transition: color .22s ease-out, background-color .22s ease-out, box-shadow .25s ease-out; }
-  .home-actions .btn::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(110deg, transparent 20%, #fff9, transparent 80%);
-    transform: translateX(-110%);
-  }
-  .home-actions .btn:is(:hover,:focus-visible)::after { animation: home-shine .5s ease-out; }
-  .revealed { animation: home-appear .55s ease-out; }
-  @keyframes home-shine { to { transform: translateX(110%); } }
-  @keyframes home-appear { from { opacity: .2; transform: translateY(12px); } }
+@media(max-width:760px) {
+  .workbench { flex-direction:column; align-items:stretch; }
+  .workbench__intro { padding:42px 0 0; }
+  .workbench h1 { font-size:8.1vw; }
+  .workbench__intro p { font-size:clamp(16px,3.3vw,21px); width:auto; margin:18px 0 24px; }
+  .home-actions { gap:16px; }
+  .home-actions a { font-size:clamp(14px,3.6vw,18px); }
+  .home-actions .btn { padding-inline:1em; }
+  .liquid { position:relative; right:auto; margin:0 auto; width:100%; height:min(95vw,460px); }
+  .liquid button { right:0; }
 }

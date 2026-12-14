@@ -1,4 +1,4 @@
-import { esc, postForm, renderCompare, renderSingle } from "./result-view.js";
+import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=6";
 
 const form = document.getElementById("calc-form");
 const output = document.getElementById("calc-output");

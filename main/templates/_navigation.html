@@ -1,0 +1,67 @@
+{% load static %}
+{% with p=request.resolver_match.url_name %}
+<header class="topbar{% if p == 'home' %} topbar-home{% endif %}">
+  <div class="container">
+    <a class="brand" href="{% url 'home' %}" aria-label="Curvative Parameter">
+      <img src="{% static 'images/mark.svg' %}" width="32" height="32" alt="">
+      <span>Curvative Parameter</span>
+    </a>
+    <nav class="nav" id="site-nav" aria-label="Основная навигация">
+      <a href="{% url 'quick_fit' %}" {% if p == 'quick_fit' or p == 'pressure_check' %}aria-current="page"{% endif %}>Быстрый подбор</a>
+      {% if user.is_authenticated %}
+        <a href="{% url 'calculate' %}" {% if p == 'calculate' %}aria-current="page"{% endif %}>Расчёт</a>
+        <a href="{% url 'dataset_list' %}" {% if p|slice:":7" == 'dataset' or p == 'compare_isotherms' %}aria-current="page"{% endif %}>Наборы данных</a>
+        <a href="{% url 'result_list' %}" {% if p|slice:":6" == 'result' %}aria-current="page"{% endif %}>История</a>
+      {% endif %}
+      <a href="{% url 'reference' %}" {% if p == 'reference' %}aria-current="page"{% endif %}>Справочник</a>
+    </nav>
+    <div class="nav-tools">
+      <button type="button" class="search-open" aria-label="Поиск" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" hidden>
+        {% include "_icon.html" with name="search" size=19 %}<kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" data-theme-toggle aria-label="Переключить тему" title="Переключить тему">
+        <span data-icon-light>{% include "_icon.html" with name="moon" size=20 %}</span>
+        <span data-icon-dark hidden>{% include "_icon.html" with name="sun" size=20 %}</span>
+      </button>
+      {% if user.is_authenticated %}
+        <details class="profile">
+          <summary aria-label="Профиль {{ user.username }}">{{ user.username|first|upper }}</summary>
+          <div class="profile-links">
+            <strong>{{ user.username }}</strong>
+            <a href="{% url 'account_data' %}">Мои данные</a>
+            <a href="{% url 'dataset_list' %}">Мои наборы</a>
+            <a href="{% url 'result_list' %}">История расчётов</a>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Выйти</button></form>
+          </div>
+        </details>
+      {% elif not standalone %}
+        <a class="btn btn--sm" href="{% url 'login' %}">Войти</a>
+      {% endif %}
+      <button class="nav-toggle" type="button" hidden aria-label="Меню" aria-expanded="false" aria-controls="site-nav">
+        {% include "_icon.html" with name="menu" size=21 %}{% include "_icon.html" with name="close" size=20 %}
+      </button>
+    </div>
+  </div>
+</header>
+{% endwith %}
+<dialog id="palette" aria-label="Поиск по проекту" data-index="{% url 'search_index' %}">
+  <div class="query-line">
+    {% include "_icon.html" with name="search" size=22 %}
+    <input type="text" role="combobox" aria-label="Поиск" aria-expanded="true" aria-autocomplete="list" aria-controls="matches" autofocus autocomplete="off" maxlength="150" placeholder="Найти в проекте…">
+    <button type="button" aria-label="Закрыть поиск">Esc</button>
+  </div>
+  <div id="matches" role="listbox" aria-label="Результаты поиска"></div>
+  <div class="palette-help"><span>↑ ↓ &nbsp; Выбрать</span><span>↵ &nbsp; Открыть</span><span role="status"></span></div>
+  <template id="palette-icons">
+    {% include "_icon.html" with name="curve" size=20 %}
+    {% include "_icon.html" with name="library" size=20 %}
+    {% include "_icon.html" with name="mixture" size=20 %}
+    {% include "_icon.html" with name="data" size=20 %}
+    {% include "_icon.html" with name="history" size=20 %}
+    {% include "_icon.html" with name="formula" size=20 %}
+    {% include "_icon.html" with name="plus" size=20 %}
+    {% include "_icon.html" with name="profile" size=20 %}
+    {% include "_icon.html" with name="pressure" size=20 %}
+    {% include "_icon.html" with name="sun" size=20 %}
+  </template>
+</dialog>

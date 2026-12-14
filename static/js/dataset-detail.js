@@ -1,5 +1,5 @@
-import { pointsChart } from "./charts.js";
-import { esc, fmt, postForm, rmseComparison } from "./result-view.js";
+import { pointsChart } from "./charts.js?v=6";
+import { esc, fmt, postForm, rmseComparison } from "./result-view.js?v=6";
 
 const ds = JSON.parse(document.getElementById("dataset-data").textContent);
 const chartEl = document.getElementById("dataset-chart");

@@ -480,6 +480,47 @@ def pressure_check(request):
     return render(request, "pressure_check.html", context)
 
 
+@never_cache
+@require_http_methods(["GET"])
+def search_index(request):
+    """Only fetch searchable metadata when the command palette opens."""
+    items = []
+
+    def add(group, icon, title, route, *, pk=None, keywords="", **query):
+        url = reverse(route, args=[pk] if pk else None)
+        if query:
+            url += "?" + urlencode(query)
+        items.append(dict(group=group, icon=icon, title=title, url=url, keywords=keywords))
+
+    add("Разделы", "curve", "Быстрый подбор", "quick_fit", new=1, keywords="csv изотерма")
+    add("Разделы", "library", "Справочник смесей", "reference")
+    add("Разделы", "pressure", "Давления чистых веществ", "reference", section="pressure")
+    if request.user.is_authenticated:
+        add("Разделы", "formula", "Расчёт и сравнение методов", "calculate", keywords="параметры оптимизация")
+        add("Разделы", "curve", "Пересчёт энергии и давления", "crosscheck")
+        add("Разделы", "data", "Наборы данных", "dataset_list")
+        add("Разделы", "plus", "Создать набор", "dataset_create", keywords="загрузить добавить")
+        add("Разделы", "history", "История расчётов", "result_list")
+        add("Разделы", "profile", "Мои данные", "account_data", keywords="профиль аккаунт")
+        tables = Table.objects.filter(owner=request.user).values_list("pk", "title", "solution", "temperature")
+        for pk, title, solution, temp in tables:
+            add("Мои наборы", "data", f"{title or solution} · {temp:g} K", "dataset_detail",
+                pk=pk, keywords=solution)
+        results = CalculationResult.objects.filter(user=request.user).values_list("pk", "title", "algorithm")
+        for pk, title, algorithm in results:
+            add("Мои расчёты", "history", f"{title} · {algorithm}", "result_detail", pk=pk)
+    else:
+        add("Разделы", "formula", "Открыть пример", "quick_fit")
+        add("Разделы", "profile", "Войти", "login")
+    for system in ReferenceEntry.objects.order_by("system").values_list("system", flat=True).distinct():
+        aliases = " ".join(ru for ru, en in COMPONENT_NAMES.items() if en in system.casefold())
+        add("Смеси", "mixture", system, "reference", system=system, keywords=aliases)
+    for key, (name, _) in SUBSTANCES.items():
+        add("Давления насыщения", "pressure", name, "reference", section="pressure",
+            substance=key, keywords=key)
+    return JsonResponse({"items": items})
+
+
 def reference(request):
     pressure = request.GET.get("section") == "pressure"
     selected = request.GET.get("substance" if pressure else "system")

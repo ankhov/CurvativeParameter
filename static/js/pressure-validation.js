@@ -1,4 +1,4 @@
-import { draw } from "./charts.js";
+import { draw } from "./charts.js?v=6";
 
 const d = JSON.parse(document.querySelector("#pressure-validation-data").textContent);
 const chart = document.querySelector("#pressure-validation-chart");
@@ -20,7 +20,7 @@ if (window.Plotly) {
       layout: {
         xaxis: { title: "x₂", range: [0, 1] }, yaxis: { title: residual ? "Прогноз − измерение, кПа" : "P, кПа", automargin: true, rangemode: residual ? "tozero" : "normal" },
         shapes: [{ type: "rect", x0: d.xmin, x1: d.xmax, yref: "paper", y0: 0, y1: 1,
-          fillcolor: "rgba(90,145,130,0.14)", line: { width: 0 }, layer: "below" }],
+          fillcolor: "rgba(128,128,128,0.14)", line: { width: 0 }, layer: "below" }],
       },
     }));
   }

@@ -1,5 +1,5 @@
-import { crossChart } from "./charts.js";
-import { fmt, postForm } from "./result-view.js";
+import { crossChart } from "./charts.js?v=6";
+import { fmt, postForm } from "./result-view.js?v=6";
 
 const form = document.querySelector("#cross-form");
 const fields = form.elements;

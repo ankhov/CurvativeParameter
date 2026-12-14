@@ -1,4 +1,4 @@
-import { draw, pointsChart } from "./charts.js";
+import { draw, pointsChart } from "./charts.js?v=6";
 
 const { rows, curve } = JSON.parse(document.getElementById("quick-plot-data").textContent);
 const chart = document.getElementById("fit-plot");

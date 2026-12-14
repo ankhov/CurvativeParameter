@@ -1,5 +1,5 @@
 // Отрисовка результата расчёта (одиночного и сравнения методов) из JSON API.
-import { convergenceChart, fitChart, methodColor, resize, residualChart } from "./charts.js";
+import { convergenceChart, fitChart, resize, residualChart } from "./charts.js?v=6";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -110,7 +110,7 @@ export function renderSingle(container, data) {
       <div class="row row--between">
         <div>
           <span class="eyebrow">Результат</span>
-          <h2 class="row" style="gap:10px"><span class="swatch" style="--swatch:${methodColor(data.method)}"></span>${esc(data.method_label)}</h2>
+          <h2 class="row" style="gap:10px"><span class="swatch" style="--swatch:${methodSwatch(data.method)}"></span>${esc(data.method_label)}</h2>
           ${ds ? `<p class="muted small" style="margin-top:4px">${esc(ds.title)} · T = ${fmt(ds.temperature, 2)} K</p>` : ""}
         </div>
         <div class="row">
@@ -168,7 +168,7 @@ export function renderCompare(container, data) {
             </tr></thead>
             <tbody>${runs.map((r) => `
               <tr>
-                <td class="nowrap"><span class="row" style="gap:8px"><span class="swatch" style="--swatch:${methodColor(r.method)}"></span>${esc(r.method_label)}${r.converged === false ? ' <span class="badge badge--warning">не сошёлся</span>' : ""}</span></td>
+                <td class="nowrap"><span class="row" style="gap:8px"><span class="swatch" style="--swatch:${methodSwatch(r.method)}"></span>${esc(r.method_label)}${r.converged === false ? ' <span class="badge badge--warning">не сошёлся</span>' : ""}</span></td>
                 <td class="num">${fmt(r.params.a12, 4)}</td>
                 <td class="num">${fmt(r.params.a21, 4)}</td>
                 <td class="num${mark(r.metrics.mean_rel, bestRel)}">${fmt(r.metrics.mean_rel, 3)}</td>
@@ -209,4 +209,8 @@ export async function postForm(url, body) {
     throw new Error(data?.error || `Сервер вернул ошибку ${response.status}. Подробности — в журнале сервера.`);
   }
   return data;
+}
+
+function methodSwatch(key) {
+  return /^\w+$/.test(key) ? `var(--m-${key}, var(--accent))` : "var(--accent)";
 }

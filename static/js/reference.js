@@ -1,4 +1,4 @@
-import { draw, referenceChart } from "./charts.js?v=4";
+import { draw, referenceChart } from "./charts.js?v=6";
 const pressure = document.getElementById("saturation-chart");
 if (pressure && window.Plotly) {
   const rows = JSON.parse(document.getElementById("pressure-data").textContent);
