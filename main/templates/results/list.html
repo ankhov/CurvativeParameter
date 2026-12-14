@@ -11,9 +11,18 @@
 </div>
 
 <form class="history-tools" method="get">
-  <input type="search" class="input" name="q" aria-label="{% ui 'Поиск по названию или методу' %}" placeholder="{% ui 'Название или метод' %}" value="{{ q }}">
+  <label class="history-search">
+    {% include "_icon.html" with name="search" %}
+    <input type="search" class="input" name="q" maxlength="200" aria-label="{% ui 'Смесь, название или метод' %}" placeholder="{% ui 'Смесь, название или метод' %}" value="{{ q }}">
+  </label>
+  <label class="history-temperature">
+    <input class="input" name="temperature" value="{{ temperature }}" inputmode="decimal" maxlength="20"
+           placeholder="{% ui 'Температура' %}" aria-label="{% ui 'Температура, K' %}"
+           {% if temperature_error %}aria-invalid="true" aria-describedby="temperature-error"{% endif %}>
+    <span aria-hidden="true">K</span>
+  </label>
   <select class="select" name="kind" aria-label="{% ui 'Величина' %}">
-    <option value="">{% ui 'Энергия и давление' %}</option>
+    <option value="">{% ui 'Gᴱ и P' %}</option>
     <option value="energy" {% if kind == 'energy' %}selected{% endif %}>{% ui 'Энергия' %}</option>
     <option value="pressure" {% if kind == 'pressure' %}selected{% endif %}>{% ui 'Давление' %}</option>
   </select>
@@ -22,8 +31,19 @@
     {% for key,label in methods %}<option value="{{ key }}" {% if key == method %}selected{% endif %}>{{ label|ui }}</option>{% endfor %}
   </select>
   <select class="select" name="order" aria-label="{% ui 'Порядок' %}"><option value="">{% ui 'Сначала новые' %}</option><option value="old" {% if request.GET.order == "old" %}selected{% endif %}>{% ui 'Сначала старые' %}</option></select>
-  <button class="btn">{% ui 'Найти' %}</button><a class="btn btn--ghost" href="{% url 'result_list' %}">{% ui 'Сбросить' %}</a>
+  <div class="history-actions">
+    <button type="submit" class="btn">{% ui 'Найти' %}</button>
+    <a class="btn btn--ghost" href="{% url 'result_list' %}">{% ui 'Сбросить' %}</a>
+  </div>
 </form>
+{% if temperature_error %}
+  <div id="temperature-error" class="alert alert--error" role="alert">{% ui 'Введите температуру от 0,01 до 2000 K. Например, 298,15.' %}</div>
+{% else %}
+{% if results %}
+<div class="history-range small muted" role="status">
+  {% ui 'Показано' %} {{ results.start_index }}–{{ results.end_index }} {% ui 'из' %} {{ results.paginator.count }}
+</div>
+{% endif %}
 <section class="card card--flush history-list">
   {% if results %}
   <div class="card__body table-wrap">
@@ -35,9 +55,18 @@
       <tbody>
         {% for r in results %}
         <tr {% if r.method == 'all' %}class="comparison-record"{% endif %}>
-          <td class="faint small nowrap"><a class="row-link" href="{% url 'result_detail' r.pk %}">{{ r.created_at|date:"d.m.Y H:i" }}</a></td>
-          <td>{% if r.table %}<a href="{% url 'dataset_detail' r.table.pk %}">{{ r.title }}</a>{% elif r.metrics.energy %}{{ r.title }} · {{ r.metrics.energy.temperature }} K{% elif r.metrics.pressure %}{{ r.title }}{% else %}{{ r.title }} <span class="badge" title="{% ui 'Набор удалён' %}">{% ui 'без набора' %}</span>{% endif %}</td>
-          <td class="nowrap"><span class="row" style="gap:8px"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span><a href="{% url 'result_detail' r.pk %}">{{ r.algorithm|ui }}</a></span></td>
+          <td class="faint small nowrap"><a class="row-link" href="{% url 'result_detail' r.pk %}{{ history_suffix }}">{{ r.created_at|date:"d.m.Y H:i" }}</a></td>
+          <td class="history-series">
+            {% if r.table %}<a href="{% url 'dataset_detail' r.table.pk %}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}
+            {% firstof r.solution r.table.solution as mixture %}
+            {% if mixture and mixture not in r.title %}<span class="small muted">{{ mixture }}</span>{% endif %}
+            <span class="small faint">
+              {% if r.metrics.pressure %}P{% else %}Gᴱ{% endif %}
+              {% if r.temperature and r.title|slice:"-2:" != " K" %} · {{ r.temperature }} K{% endif %}
+            </span>
+            {% if not r.table and not r.metrics.energy and not r.metrics.pressure %}<span class="badge" title="{% ui 'Набор удалён' %}">{% ui 'без набора' %}</span>{% endif %}
+          </td>
+          <td><a class="history-method" href="{% url 'result_detail' r.pk %}{{ history_suffix }}"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span>{{ r.algorithm|ui }}</a></td>
           {% if r.method == "all" %}<td colspan="3">{% ui '5 методов ·' %} {% if r.metrics.pressure %}P{% else %}Gᴱ{% endif %}</td>{% else %}
           <td class="num">{{ r.param_a|floatformat:4 }}</td>
           <td class="num">{{ r.param_b|floatformat:4 }}</td>
@@ -52,17 +81,23 @@
   {% else %}
   <div class="empty">
     <div class="empty__icon">{% include "_icon.html" with name="chart" size=44 %}</div>
-    <h3>{% if method or q or kind %}{% ui 'По этим условиям ничего не найдено' %}{% else %}{% ui 'История пуста' %}{% endif %}</h3>
+    {% if filtered %}
+    <h3>{% ui 'По этим условиям ничего не найдено' %}</h3>
+    <a class="btn" href="{% url 'result_list' %}">{% ui 'Сбросить фильтры' %}</a>
+    {% else %}
+    <h3>{% ui 'История пуста' %}</h3>
     <p>{% ui 'Запустите расчёт — результат сохранится здесь вместе с таблицей погрешностей.' %}</p>
     <a class="btn btn--primary" href="{% url 'calculate' %}">{% ui 'Перейти к расчёту' %}</a>
+    {% endif %}
   </div>
   {% endif %}
 </section>
 {% if results.has_other_pages %}
-<nav class="row" aria-label="{% ui 'Страницы' %}">
-{% if results.has_previous %}<a class="btn" href="{% querystring page=results.previous_page_number %}">{% ui 'Назад' %}</a>{% endif %}
+<nav class="row history-pagination" aria-label="{% ui 'Страницы' %}">
+{% if results.has_previous %}<a class="btn" href="{% querystring history_params page=results.previous_page_number %}">{% ui 'Назад' %}</a>{% endif %}
 {{ results.number }} / {{ results.paginator.num_pages }}
-{% if results.has_next %}<a class="btn" href="{% querystring page=results.next_page_number %}">{% ui 'Далее' %}</a>{% endif %}
+{% if results.has_next %}<a class="btn" href="{% querystring history_params page=results.next_page_number %}">{% ui 'Далее' %}</a>{% endif %}
 </nav>
+{% endif %}
 {% endif %}
 {% endblock %}

@@ -67,8 +67,11 @@ class Point(models.Model):
 
 class CalculationResult(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
+    request_id = models.UUIDField(null=True, editable=False)
+    request_hash = models.CharField(max_length=64, blank=True, editable=False)
     table = models.ForeignKey(Table, null=True, blank=True, on_delete=models.SET_NULL, related_name="results")
     title = models.TextField()
+    solution = models.CharField(max_length=200, blank=True)
     method = models.CharField(max_length=32, blank=True, default="")
     algorithm = models.CharField(max_length=100)
     param_a = models.FloatField()
@@ -84,6 +87,9 @@ class CalculationResult(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="unique_user_calculation_request"),
+        ]
 
     def __str__(self):
         return f"{self.algorithm}: {self.title}"

@@ -6,7 +6,7 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <nav class="breadcrumbs"><a href="{% url 'result_list' %}">{% ui 'История' %}</a> {% ui '/ расчёт №' %}{{ result.pk }}</nav>
+    <nav class="breadcrumbs"><a href="{% url 'result_list' %}{{ history_suffix }}">{% ui 'История' %}</a> {% ui '/ расчёт №' %}{{ result.pk }}</nav>
     <h1>{{ result.title }}</h1>
     <p class="lead">{{ result.created_at|date:"d.m.Y, H:i" }}{% if not result.table and not result.metrics.pressure and not result.metrics.energy %} {% ui '· исходный набор удалён' %}{% endif %}</p>
   </div>
@@ -16,7 +16,7 @@
         {% include "_icon.html" with name="play" %} {% ui 'Повторить с этими точками' %}
       </a>
     {% endif %}
-    <form method="post" action="{% url 'result_delete' result.pk %}" data-confirm="{% ui 'Удалить этот результат из истории?' %}">
+    <form method="post" action="{% url 'result_delete' result.pk %}{{ history_suffix }}" data-confirm="{% ui 'Удалить этот результат из истории?' %}">
       {% csrf_token %}
       <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} {% ui 'Удалить' %}</button>
     </form>

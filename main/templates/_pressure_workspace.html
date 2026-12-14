@@ -3,6 +3,11 @@
   <form id="cross-form" class="card" action="{% url 'api_crosscheck' %}" method="post">
     {% csrf_token %}
     <div class="card__body stack">
+      {% if request.GET.fit_status == "limit" %}
+        <div class="alert alert--error" role="alert" id="fit-warning">
+          {% ui 'При подборе достигнут лимит итераций. Проверьте параметры A₁₂ и A₂₁ перед пересчётом.' %}
+        </div>
+      {% endif %}
       {% if table %}<p>{% ui 'Исходная изотерма:' %} <a href="{% url 'dataset_detail' table.pk %}">{{ table.title }}</a></p>{% endif %}
       {% include "_pressure_fields.html" %}
     </div>

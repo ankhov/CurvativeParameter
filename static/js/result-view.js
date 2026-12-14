@@ -1,5 +1,5 @@
 import { prepareSelects } from "./select.js";
-import { translate } from "./locale.js";
+import { translate } from "./locale.js?v=2";
 import { displayRun, unitSelector } from "./units.js?v=2";
 // Отрисовка результата расчёта (одиночного и сравнения методов) из JSON API.
 import { differenceChart, convergenceChart, fitChart, resize, residualChart } from "./charts.js?v=9";
@@ -130,14 +130,25 @@ function chartCard(id, tabs) {
     </section>`;
 }
 
-const CHART_TABS = [
-  ["fit", translate("Модель и эксперимент"), translate("Затемнение показывает область за пределами измеренных составов.")],
-  ["residuals", translate("Отклонения"), translate("Ноль соответствует совпадению модели с экспериментом.")],
-  ["convergence", translate("Сходимость"), translate("Значение целевой функции F (средний квадрат отклонений) по итерациям; обе оси логарифмические.")],
-];
+function chartTabs(rows) {
+  const x = rows.filter(row => !row.boundary).map(row => row.x2);
+  const format = value => value.toLocaleString(document.documentElement.lang, {maximumSignificantDigits: 12});
+  let note = "";
+  if (x.length) {
+    const low = Math.min(...x), high = Math.max(...x);
+    note = `${translate("Диапазон измерений")} · ${format(low)} ≤ x₂ ≤ ${format(high)}.`;
+    if (low > 0 || high < 1) note += " " + translate("Затемнение показывает область за пределами измеренных составов.");
+  }
+  return [
+    ["fit", translate("Модель и эксперимент"), note],
+    ["residuals", translate("Отклонения"), translate("Ноль соответствует совпадению модели с экспериментом.")],
+    ["convergence", translate("Сходимость"), translate("Значение целевой функции F (средний квадрат отклонений) по итерациям; обе оси логарифмические.")],
+  ];
+}
 
-function conversionLink(dataset, params) {
+function conversionLink(dataset, {params, converged}) {
   const query = new URLSearchParams({ temperature: dataset.temperature, a12: params.a12, a21: params.a21 });
+  if (converged === false) query.set("fit_status", "limit");
   if (dataset.saturation) {
     query.set("p1", dataset.saturation[0]);
     query.set("p2", dataset.saturation[1]);
@@ -198,7 +209,7 @@ function singleView(container, data, {unit, digits, factor}) {
         </div>
         <div class="result-actions">
           ${data.result_id ? `<a class="btn btn--sm" href="/results/${data.result_id}/export.csv">${translate("Экспорт CSV")}</a>` : ""}
-          ${ds ? conversionLink(ds, p) : ""}
+          ${ds ? conversionLink(ds, data) : ""}
           ${ds && !ds.id && data.result_id ? `<a class="btn btn--sm" href="/datasets/new/?mode=${pressure ? "pressure" : "energy"}&amp;result=${data.result_id}">${translate("Сохранить как набор")}</a>` : ""}
           ${ds?.id ? `<a class="btn btn--sm" href="/datasets/${ds.id}/?a12=${p.a12}&a21=${p.a21}">${translate("Открыть набор")}</a>` : ""}
           ${data.result_id && data.mode === "single" ? `<a class="btn btn--sm btn--ghost" href="/results/${data.result_id}/">${translate("Сохранено в истории →")}</a>` : ""}
@@ -216,7 +227,7 @@ function singleView(container, data, {unit, digits, factor}) {
         ${stat(translate("Время"), fmtTime(data.exec_time))}
       </div>
       ${worst ? `<button class="btn worst-point" type="button">${translate("Максимальное |Δ| ·")} ${fmt(worst.abs,digits+1)} ${unit} ${translate("при x₂ =")} ${fmt(worst.x2,4)} ↓</button>` : ""}
-      ${chartCard("single", CHART_TABS)}
+      ${chartCard("single", chartTabs(data.rows))}
       <section class="card card--flush">
         <div class="card__head"><h2>${translate("Сравнение с экспериментом")}</h2><span class="faint small">${m.n ?? "—"} ${translate("точек")}</span></div>
         <div class="card__body">${rowsTable(data.rows, pressure, unit, digits)}</div>
@@ -287,13 +298,14 @@ function comparisonView(container, data, units) {
           </button>`).join("")}</div>
         <p class="hint" data-summary></p>
       </div></section>
-      ${chartCard("compare", [...CHART_TABS, ["difference", translate("Разность"), translate("Из каждой модели вычтена базовая кривая.")]])}
+      ${chartCard("compare", [...chartTabs(runs[0].rows), ["difference", translate("Разность"), translate("Из каждой модели вычтена базовая кривая.")]])}
       <details class="card"><summary class="card__head">${translate("Параметры и погрешности всех методов")}</summary>
         <div class="card__body">${runs.map(r=>`<article class="run-info">
           <strong>${esc(r.method_label)}</strong>
           <p>A₁₂ = ${fmt(r.params.a12,precision)} · A₂₁ = ${fmt(r.params.a21,precision)} · RMSE = ${fmt(r.metrics.rmse,digits+2)} ${unit}</p>
           <p>δ̄ = ${fmt(r.metrics.mean_rel,3)} ${translate("% · |Δ| ср. =")} ${fmt(r.metrics.mean_abs,digits)} ${unit} · ${r.iterations} ${translate("ит. ·")} ${fmtTime(r.exec_time)}</p>
-          ${conversionLink(ds,r.params)}
+          ${r.converged === false ? `<p class="error-text">${translate("Достигнут лимит итераций. Параметры получены до выполнения критерия остановки.")}</p>` : ""}
+          ${conversionLink(ds,r)}
         </article>`).join("")}</div>
       </details>
     </div>`;
@@ -356,6 +368,9 @@ export async function postForm(url, body) {
       data = await response.json();
     }
   } catch (err) {
+    if (body.has("request_id")) {
+      throw new Error(translate("Ответ не получен. Нажмите «Повторить». Если расчёт уже сохранён, он откроется без дубля в истории."));
+    }
     if (err instanceof SyntaxError) throw new Error(translate("Сервер вернул неполный ответ. Проверьте историю расчётов."));
     const reason = controller.signal.aborted ? translate("Истекло время ожидания.") : translate("Связь с сервером прервалась.");
     throw new Error(reason + ` ${translate("Перед повторной отправкой проверьте историю расчётов.")}`);
@@ -376,7 +391,9 @@ export async function postForm(url, body) {
       503: translate("Сервис временно недоступен. Повторите попытку позже."),
       504: translate("Сервер не успел ответить. Перед повторной отправкой проверьте историю."),
     };
-    throw new Error(data?.error || messages[response.status] || translate("Не удалось получить результат. Повторите попытку позже."));
+    const error = new Error(data?.error || messages[response.status] || translate("Не удалось получить результат. Повторите попытку позже."));
+    error.status = response.status;
+    throw error;
   }
   document.dispatchEvent(new Event("sessionactive"));
   return data;
