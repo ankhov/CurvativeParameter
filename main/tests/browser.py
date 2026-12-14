@@ -38,33 +38,6 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
             "el => [el.getBoundingClientRect().top + scrollY, el.offsetWidth, el.offsetHeight]"
         )
 
-    def test_satin_cursor_follows_theme_and_preserves_interactions(self):
-        page = self.page(1320)
-        page.emulate_media(color_scheme="light")
-        page.goto(self.live_server_url + reverse("quick_fit"))
-
-        def cursor(selector):
-            return page.locator(selector).first.evaluate("el => getComputedStyle(el).cursor")
-
-        for theme in ("light", "dark"):
-            if theme == "dark":
-                page.click("[data-theme-toggle]")
-            self.assertIn(f"satin-{theme}.svg", cursor("main"))
-            self.assertIn("5 2", cursor("main"))
-            self.assertEqual(cursor("#fit-temp"), "text")
-            self.assertEqual(cursor("#fit-points"), "text")
-            self.assertEqual(cursor("a.brand"), "pointer")
-            self.assertEqual(cursor("#quick-form button[type=submit]"), "pointer")
-            loaded = page.evaluate("""async () => {
-                const image = new Image();
-                image.src = getComputedStyle(document.body).cursor.split('"')[1];
-                await image.decode();
-                return [image.naturalWidth, image.naturalHeight];
-            }""")
-            self.assertEqual(loaded, [28, 28])
-        page.emulate_media(forced_colors="active")
-        self.assertNotIn("satin-", cursor("main"))
-
     def test_controls_and_recovery_links(self):
         for width, language in [(1320, "ru"), (390, "en")]:
             with self.subTest(width=width):
@@ -79,7 +52,6 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
                         page.keyboard.press(key)
                     self.assertEqual(method.input_value(), "gauss")
                 else:
-                    self.assertNotIn("satin-", page.locator("main").evaluate("el => getComputedStyle(el).cursor"))
                     self.assertFalse(method.locator("button").count())
                 page.goto(self.live_server_url + reverse("quick_fit"))
                 self.assert_fits(page)

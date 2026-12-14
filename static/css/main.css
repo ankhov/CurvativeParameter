@@ -77,14 +77,6 @@
 /* ---------- база ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--bg); }
-/* The tip at (20, 8) in the SVG maps to (5, 2) at 28px. */
-@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
-  html { cursor: url("../images/satin-light.svg") 5 2, auto; }
-  html[data-theme="dark"] { cursor: url("../images/satin-dark.svg") 5 2, auto; }
-  :where(input, select, .js-plotly-plot) { cursor: auto; }
-  :where(input.input, textarea, [contenteditable="true"], input[type="search"]) { cursor: text; }
-  :where(a[href], button, summary) { cursor: pointer; }
-}
 @media (min-width: 961px) and (pointer: fine) {
   html { scrollbar-gutter: stable; }
 }
