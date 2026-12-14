@@ -14,7 +14,7 @@
 .catalog-search { margin-top: 28px; }
 .catalog-search label { display: block; margin-bottom: 8px; }
 .catalog-search div { display: flex; gap: 8px; max-width: 760px; }
-.catalog-search .input, .catalog-search .btn { height: 46px; border-radius: 10px; }
+.catalog-search .btn { flex: none; }
 .catalog-search .input { min-width: 0; font-size: 1rem; }
 .catalog-search .btn:hover { background: var(--accent-hover); }
 .catalog-heading, .catalog-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 28px 0 14px; }
@@ -42,7 +42,9 @@
 .catalog-detail--pressure-table .table { table-layout: fixed; }
 .catalog-detail--pressure-table .table .num { text-align: left; padding-inline: clamp(12px, 3vw, 32px); white-space: normal; }
 .isotherm-temperature { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px 0; }
-.isotherm-temperature select { width: auto; }
+.isotherm-temperature select { width: 100%; }
+.isotherm-temperature .field { margin: 0; min-width: min(100%, 11rem); }
+.isotherm-temperature .btn { min-height: var(--control); }
 #isotherm-summary caption { padding: .75rem 1rem; text-align: left; font-weight: 600; color: var(--text); }
 #isotherm-summary .difference { background: var(--accent-soft); }
 @media (max-width: 540px) {

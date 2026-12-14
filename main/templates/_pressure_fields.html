@@ -1,0 +1,19 @@
+{% load l10n %}
+      {% if not pressure_fit %}
+      <input type="hidden" name="mode" value="parameters">
+      <div class="input-group">
+        <label class="field">A₁₂<input class="input" name="a12" required value="{{ a12 }}"></label>
+        <label class="field">A₂₁<input class="input" name="a21" required value="{{ a21 }}"></label>
+      </div>
+      {% endif %}
+      <label class="field">{% ui 'Температура, K' %}
+        <input class="input" name="temperature" inputmode="decimal" required value="{{ temperature|unlocalize }}" placeholder="298,15">
+      </label>
+      {% if pressure_fit %}
+      <label class="field">{% ui 'Точки x₂ и P, кПа' %}
+        <textarea class="textarea" name="points" rows="6" placeholder="x2;P&#10;0.2;4.4322&#10;0.8;2.7858" required aria-describedby="cross-format"></textarea>
+      </label>
+      {% include "_point_tools.html" %}
+      <p class="hint" id="cross-format">{% ui 'Введите мольную долю второго компонента и общее давление через точку с запятой или табуляцию. Нужно минимум два разных состава внутри интервала (0, 1).' %}</p>
+      {% endif %}
+      {% include "_saturation_fields.html" %}

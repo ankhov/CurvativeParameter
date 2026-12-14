@@ -6,52 +6,63 @@
       <img src="{% static 'images/mark.svg' %}" width="32" height="32" alt="">
       <span>Curvative Parameter</span>
     </a>
-    <nav class="nav" id="site-nav" aria-label="Основная навигация">
-      <a href="{% url 'quick_fit' %}" {% if p == 'quick_fit' or p == 'pressure_check' %}aria-current="page"{% endif %}>Быстрый подбор</a>
+    <nav class="nav" id="site-nav" aria-label="{% ui 'Основная навигация' %}">
+      <a href="{% url 'quick_fit' %}" {% if p == 'quick_fit' or p == 'pressure_check' %}aria-current="page"{% endif %}>{% ui 'Быстрый подбор' %}</a>
       {% if user.is_authenticated %}
-        <a href="{% url 'calculate' %}" {% if p == 'calculate' %}aria-current="page"{% endif %}>Расчёт</a>
-        <a href="{% url 'dataset_list' %}" {% if p|slice:":7" == 'dataset' or p == 'compare_isotherms' %}aria-current="page"{% endif %}>Наборы данных</a>
-        <a href="{% url 'result_list' %}" {% if p|slice:":6" == 'result' %}aria-current="page"{% endif %}>История</a>
+        <a href="{% url 'calculate' %}" {% if p == 'calculate' %}aria-current="page"{% endif %}>{% ui 'Расчёт' %}</a>
+        <a href="{% url 'dataset_list' %}" {% if p|slice:":7" == 'dataset' or p == 'compare_isotherms' %}aria-current="page"{% endif %}>{% ui 'Наборы данных' %}</a>
+        <a href="{% url 'result_list' %}" {% if p|slice:":6" == 'result' %}aria-current="page"{% endif %}>{% ui 'История' %}</a>
       {% endif %}
-      <a href="{% url 'reference' %}" {% if p == 'reference' %}aria-current="page"{% endif %}>Справочник</a>
+      <a href="{% url 'reference' %}" {% if p == 'reference' %}aria-current="page"{% endif %}>{% ui 'Справочник' %}</a>
     </nav>
     <div class="nav-tools">
-      <button type="button" class="search-open" aria-label="Поиск" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" hidden>
+      <button type="button" class="search-open" aria-label="{% ui 'Поиск' %}" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" hidden>
         {% include "_icon.html" with name="search" size=19 %}<kbd>Ctrl K</kbd>
       </button>
-      <button type="button" data-theme-toggle aria-label="Переключить тему" title="Переключить тему">
+      {% if not code and not standalone %}
+      <form method="post" action="{% url 'set_language' %}" class="language-switch">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% if p == 'pressure_check' %}{% url 'quick_fit' %}{% else %}{{ request.get_full_path }}{% endif %}">
+        {% if request.LANGUAGE_CODE == "en" %}
+          <button name="language" value="ru" lang="ru" aria-label="Переключить на русский" title="Русский">RU</button>
+        {% else %}
+          <button name="language" value="en" lang="en" aria-label="Switch to English" title="English">EN</button>
+        {% endif %}
+      </form>
+      {% endif %}
+      <button type="button" data-theme-toggle aria-label="{% ui 'Переключить тему' %}" title="{% ui 'Переключить тему' %}">
         <span data-icon-light>{% include "_icon.html" with name="moon" size=20 %}</span>
         <span data-icon-dark hidden>{% include "_icon.html" with name="sun" size=20 %}</span>
       </button>
       {% if user.is_authenticated %}
         <details class="profile">
-          <summary aria-label="Профиль {{ user.username }}">{{ user.username|first|upper }}</summary>
+          <summary aria-label="{% ui 'Профиль' %} {{ user.username }}">{{ user.username|first|upper }}</summary>
           <div class="profile-links">
             <strong>{{ user.username }}</strong>
-            <a href="{% url 'account_data' %}">Мои данные</a>
-            <a href="{% url 'dataset_list' %}">Мои наборы</a>
-            <a href="{% url 'result_list' %}">История расчётов</a>
-            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Выйти</button></form>
+            <a href="{% url 'account_data' %}">{% ui 'Мои данные' %}</a>
+            <a href="{% url 'dataset_list' %}">{% ui 'Мои наборы' %}</a>
+            <a href="{% url 'result_list' %}">{% ui 'История расчётов' %}</a>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">{% ui 'Выйти' %}</button></form>
           </div>
         </details>
       {% elif not standalone %}
-        <a class="btn btn--sm" href="{% url 'login' %}">Войти</a>
+        <a class="btn btn--sm" href="{% url 'login' %}">{% ui 'Войти' %}</a>
       {% endif %}
-      <button class="nav-toggle" type="button" hidden aria-label="Меню" aria-expanded="false" aria-controls="site-nav">
+      <button class="nav-toggle" type="button" hidden aria-label="{% ui 'Меню' %}" aria-expanded="false" aria-controls="site-nav">
         {% include "_icon.html" with name="menu" size=21 %}{% include "_icon.html" with name="close" size=20 %}
       </button>
     </div>
   </div>
 </header>
 {% endwith %}
-<dialog id="palette" aria-label="Поиск по проекту" data-index="{% url 'search_index' %}">
+<dialog id="palette" aria-label="{% ui 'Поиск по проекту' %}" data-index="{% url 'search_index' %}">
   <div class="query-line">
     {% include "_icon.html" with name="search" size=22 %}
-    <input type="text" role="combobox" aria-label="Поиск" aria-expanded="true" aria-autocomplete="list" aria-controls="matches" autofocus autocomplete="off" maxlength="150" placeholder="Найти в проекте…">
-    <button type="button" aria-label="Закрыть поиск">Esc</button>
+    <input type="text" role="combobox" aria-label="{% ui 'Поиск' %}" aria-expanded="true" aria-autocomplete="list" aria-controls="matches" autofocus autocomplete="off" maxlength="150" placeholder="{% ui 'Найти в проекте…' %}">
+    <button type="button" aria-label="{% ui 'Закрыть поиск' %}">Esc</button>
   </div>
-  <div id="matches" role="listbox" aria-label="Результаты поиска"></div>
-  <div class="palette-help"><span>↑ ↓ &nbsp; Выбрать</span><span>↵ &nbsp; Открыть</span><span role="status"></span></div>
+  <div id="matches" role="listbox" aria-label="{% ui 'Результаты поиска' %}"></div>
+  <div class="palette-help"><span>{% ui '↑ ↓   Выбрать' %}</span><span>{% ui '↵   Открыть' %}</span><span role="status"></span></div>
   <template id="palette-icons">
     {% include "_icon.html" with name="curve" size=20 %}
     {% include "_icon.html" with name="library" size=20 %}

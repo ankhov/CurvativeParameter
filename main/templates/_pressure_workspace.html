@@ -1,0 +1,29 @@
+{% load l10n %}
+<div class="grid grid--sidebar">
+  <form id="cross-form" class="card" action="{% url 'api_crosscheck' %}" method="post">
+    {% csrf_token %}
+    <div class="card__body stack">
+      {% if table %}<p>{% ui 'Исходная изотерма:' %} <a href="{% url 'dataset_detail' table.pk %}">{{ table.title }}</a></p>{% endif %}
+      {% include "_pressure_fields.html" %}
+    </div>
+    <div class="card__foot"><button class="btn btn--primary" type="submit">{% ui 'Построить кривые' %}</button></div>
+  </form>
+  <section class="stack">
+    <p role="status" id="cross-status"></p>
+    <div class="card empty" id="cross-empty">
+      <h2>{% ui 'Давление и энергия смеси' %}</h2>
+      <p>{% ui 'Укажите давления насыщения при температуре изотермы. Экспериментальные точки не нужны.' %}</p>
+    </div>
+    <div id="cross-results" class="stack" hidden>
+      <div class="card">
+        <div class="card__head"><h2 id="cross-params"></h2></div>
+        <div class="card__body stack">
+          <p class="small muted">{% ui 'Пунктир показывает идеальный раствор. Модель предполагает однородную жидкую фазу и идеальный пар.' %}</p>
+        </div>
+      </div>
+      <div class="card"><div class="card__head"><h2>{% ui 'Давление смеси' %}</h2></div><div class="chart" id="pressure-chart"></div></div>
+      <div class="card" id="energy-panel"><div class="card__head"><h2>{% ui 'Избыточная энергия' %}</h2></div><div class="chart" id="energy-chart"></div></div>
+      <button class="btn" type="button" id="cross-download">{% ui 'Скачать обе кривые в CSV' %}</button>
+    </div>
+  </section>
+</div>

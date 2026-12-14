@@ -1,47 +1,47 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Сравнение изотерм{% endblock %}
+{% block title %}{% ui 'Сравнение изотерм' %}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/isotherm-comparison.css' %}">{% if series %}<script defer src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}"></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head"><div>
-  <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a> / <a href="{% url 'dataset_detail' first.pk %}">Карточка набора</a></nav>
-  <h1>Сравнение изотерм</h1>
+  <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">{% ui 'Наборы данных' %}</a> / <a href="{% url 'dataset_detail' first.pk %}">{% ui 'Карточка набора' %}</a></nav>
+  <h1>{% ui 'Сравнение изотерм' %}</h1>
 </div></div>
 <form class="card comparison-setup" method="get" id="compare-form">
   <div class="comparison-pair">
     <section class="comparison-source">
-      <h2>Исходная изотерма</h2>
+      <h2>{% ui 'Исходная изотерма' %}</h2>
       <p>{{ first.comparison_label }}</p>
       {% if first.solution and first.solution not in first.title %}<small class="hint">{{ first.solution }}</small>{% endif %}
     </section>
     <div class="comparison-selection stack">
       {% if choices %}
-      <div class="field"><label class="label" for="second-series">Изотерма при другой температуре</label>
-        <select class="select" id="second-series" name="second" required><option value="">Выберите набор</option>
+      <div class="field"><label class="label" for="second-series">{% ui 'Изотерма при другой температуре' %}</label>
+        <select class="select" id="second-series" name="second" required><option value="">{% ui 'Выберите набор' %}</option>
           {% for t in choices %}<option value="{{ t.pk }}" data-system="{% if t.solution and t.solution not in t.title %}{{ t.solution }}{% endif %}" {% if second.pk == t.pk %}selected{% endif %}>{{ t.comparison_label }}</option>{% endfor %}
         </select>
         <small class="hint" id="second-system">{% if second.solution and second.solution not in second.title %}{{ second.solution }}{% endif %}</small>
       </div>
-      <label class="comparison-confirm"><input type="checkbox" name="ordered" value="yes" required {% if series %}checked{% endif %}> <span>Это одна смесь, и x₂ обозначает один и тот же компонент.</span></label>
-      {% if error %}<p class="error-text" role="alert">{{ error }}</p>{% endif %}
-      <button class="btn btn--primary">{% include "_icon.html" with name="chart" %} Сравнить изотермы</button>
-      {% else %}<p>Для сравнения нужен ещё один набор при другой температуре.</p><a class="btn" href="{% url 'dataset_create' %}">Добавить набор</a>{% endif %}
+      <label class="comparison-confirm"><input type="checkbox" name="ordered" value="yes" required {% if series %}checked{% endif %}> <span>{% ui 'Это одна смесь, и x₂ обозначает один и тот же компонент.' %}</span></label>
+      {% if error %}<p class="error-text" role="alert">{{ error|ui }}</p>{% endif %}
+      <button class="btn btn--primary">{% include "_icon.html" with name="chart" %} {% ui 'Сравнить изотермы' %}</button>
+      {% else %}<p>{% ui 'Для сравнения нужен ещё один набор при другой температуре.' %}</p><a class="btn" href="{% url 'dataset_create' %}">{% ui 'Добавить набор' %}</a>{% endif %}
     </div>
   </div>
 </form>
 {% if series %}
-<section class="card" id="comparison-result"><div class="card__head"><h2>Gᴱ и параметры Маргулеса</h2></div><div class="card__body stack">
-{% if lower < upper %}<p>Общий диапазон измеренных составов: {{ lower }} ≤ x₂ ≤ {{ upper }}. На графике он выделен фоном.</p>
-{% elif lower == upper %}<p>Диапазоны составов соприкасаются при x₂ = {{ lower }}.</p>
-{% else %}<p>Диапазоны измеренных составов не пересекаются.</p>{% endif %}
+<section class="card" id="comparison-result"><div class="card__head"><h2>{% ui 'Gᴱ и параметры Маргулеса' %}</h2></div><div class="card__body stack">
+{% if lower < upper %}<p>{% ui 'Общий диапазон измеренных составов:' %} {{ lower }} ≤ x₂ ≤ {{ upper }}{% ui '. На графике он выделен фоном.' %}</p>
+{% elif lower == upper %}<p>{% ui 'Диапазоны составов соприкасаются при x₂ =' %} {{ lower }}.</p>
+{% else %}<p>{% ui 'Диапазоны измеренных составов не пересекаются.' %}</p>{% endif %}
 <div class="chart" id="isotherm-comparison" hidden></div>
-<div class="table-wrap table-scroll" tabindex="0" aria-label="Параметры изотерм" role="region"><table class="table"><thead><tr><th>T, K</th><th>A₁₂</th><th>A₂₁</th><th>Диапазон x₂</th><th>Точек</th></tr></thead><tbody>
+<div class="table-wrap table-scroll" tabindex="0" aria-label="{% ui 'Параметры изотерм' %}" role="region"><table class="table"><thead><tr><th>T, K</th><th>A₁₂</th><th>A₂₁</th><th>{% ui 'Диапазон x₂' %}</th><th>{% ui 'Точек' %}</th></tr></thead><tbody>
 {% for s in series %}<tr><td>{{ s.temperature }}</td><td>{{ s.a12|floatformat:5 }}</td><td>{{ s.a21|floatformat:5 }}</td><td>{{ s.xmin }} – {{ s.xmax }}</td><td>{{ s.x|length }}</td></tr>{% endfor %}
 </tbody></table></div>
 {% if enthalpy_rows %}
-<details><summary>Оценка избыточной энтальпии Hᴱ</summary>
-<p>Для {{ first.temperature }} и {{ second.temperature }} K приведена интервальная оценка по уравнению Гиббса — Гельмгольца: Δ(Gᴱ/T) / Δ(1/T). Расчёт предполагает одинаковое давление или пренебрежимо малое влияние его изменения. Разность двух подогнанных изотерм чувствительна к погрешностям исходных данных.</p>
-<table class="table"><thead><tr><th>Мольная доля x₂</th><th>Hᴱ, Дж/моль</th></tr></thead>
+<details><summary>{% ui 'Оценка избыточной энтальпии Hᴱ' %}</summary>
+<p>{% ui 'Для' %} {{ first.temperature }} {% ui 'и' %} {{ second.temperature }} {% ui 'K приведена интервальная оценка по уравнению Гиббса — Гельмгольца: Δ(Gᴱ/T) / Δ(1/T). Расчёт предполагает одинаковое давление или пренебрежимо малое влияние его изменения. Разность двух подогнанных изотерм чувствительна к погрешностям исходных данных.' %}</p>
+<table class="table"><thead><tr><th>{% ui 'Мольная доля x₂' %}</th><th>{% ui 'Hᴱ, Дж/моль' %}</th></tr></thead>
 <tbody>{% for x,h in enthalpy_rows %}<tr><td>{{ x|floatformat:"-5" }}</td><td>{{ h|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></details>
 {% endif %}</div></section>{{ series|json_script:"compare-data" }}
 {% endif %}{% endblock %}

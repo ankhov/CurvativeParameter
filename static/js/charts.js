@@ -1,3 +1,4 @@
+import { translate } from "./locale.js";
 // Графики на Plotly (window.Plotly подключается на странице). Цвета берутся из CSS-токенов,
 // поэтому при смене темы все графики перерисовываются.
 
@@ -5,7 +6,7 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 export const methodColor = (key) => css(`--m-${key}`) || css("--accent");
 
 const X2 = "x<sub>2</sub>";
-const GE = "G<sup>E</sup>, Дж/моль";
+const GE = `G<sup>E</sup>${translate(", Дж/моль")}`;
 
 const config = {
   responsive: true,
@@ -44,10 +45,33 @@ function baseLayout(layout) {
 const charts = new Map();
 
 /** Рисует график; build() возвращает {data, layout} и вызывается заново при смене темы. */
+function chartFailed(el) {
+  charts.delete(el);
+  el.classList.add("chart-failed");
+  el.setAttribute("role", "status");
+  el.textContent = translate("График недоступен. Проверьте соединение и обновите страницу, сохранив введённые данные.");
+}
+
 export function draw(el, build) {
+  if (!window.Plotly?.react) return chartFailed(el);
+  for (const node of charts.keys()) {
+    if (!node.isConnected) {
+      charts.delete(node);
+      window.Plotly.purge(node);
+    }
+  }
   charts.set(el, build);
-  const { data, layout } = build();
-  window.Plotly.react(el, data, baseLayout(layout), el.id === "fit-plot" ? { ...config, displayModeBar: false } : config);
+  el.classList.remove("chart-failed");
+  const fail = () => {
+    if (charts.get(el) === build) chartFailed(el);
+  };
+  try {
+    const { data, layout } = build();
+    const options = el.id === "fit-plot" ? { ...config, displayModeBar: false } : config;
+    window.Plotly.react(el, data, baseLayout(layout), options).catch(fail);
+  } catch {
+    fail();
+  }
 }
 
 document.addEventListener("themechange", () => {
@@ -63,24 +87,24 @@ export function resize(el) {
 
 // ---- трассы ----
 
-function experimentTrace(rows, name = "Эксперимент") {
+function experimentTrace(rows, name = translate("Эксперимент")) {
   const pts = rows.filter((r) => !r.boundary);
   return {
     name,
     type: "scatter", mode: "markers",
     x: pts.map((r) => r.x2), y: pts.map((r) => r.gexp),
     marker: { size: 8, color: css("--text"), line: { width: 1.5, color: css("--surface") } },
-    hovertemplate: `x₂ = %{x:.4f}<br>Gᴱ = %{y:.1f} Дж/моль<extra></extra>`,
+    hovertemplate: `x₂ = %{x:.4f}<br>${translate("Gᴱ = %{y:.1f} Дж/моль")}<extra></extra>`,
   };
 }
 
 function boundaryTrace() {
   return {
-    name: "Граничные условия",
+    name: translate("Граничные условия"),
     type: "scatter", mode: "markers",
     x: [0, 1], y: [0, 0],
     marker: { size: 9, symbol: "circle-open", color: css("--text-3"), line: { width: 2 } },
-    hovertemplate: "x₂ = %{x}<br>Gᴱ = 0 (чистый компонент)<extra></extra>",
+    hovertemplate: `x₂ = %{x}<br>${translate("Gᴱ = 0 (чистый компонент)")}<extra></extra>`,
   };
 }
 
@@ -94,34 +118,46 @@ function curveTrace(curve, name, color, width = 2.4, dash = "solid") {
     name, type: "scatter", mode: "lines",
     x: curve.x, y: curve.y,
     line: { color, width, dash, shape: "spline", smoothing: 0.3 },
-    hovertemplate: `${name}<br>x₂ = %{x:.3f}<br>Gᴱ = %{y:.1f} Дж/моль<extra></extra>`,
+    hovertemplate: `${name}<br>x₂ = %{x:.3f}<br>${translate("Gᴱ = %{y:.1f} Дж/моль")}<extra></extra>`,
   };
 }
 
 // ---- графики ----
 
-export function pointsChart(el, rows, curve = null, curveName = "Модель Маргулеса", pointName) {
-  draw(el, () => ({
-    data: [boundaryTrace(), ...(curve ? [curveTrace(curve, curveName, css("--accent"))] : []),
-      ...(rows.length ? [experimentTrace(rows, pointName)] : [])],
-    layout: { xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(GE) },
-  }));
+function pressureTraces(traces) {
+  for (const trace of traces) {
+    trace.hovertemplate = `x₂ = %{x:.4f}<br>${translate("P = %{y:.4f} кПа")}<extra>%{fullData.name}</extra>`;
+  }
+  return traces;
+}
+
+export function pointsChart(el, rows, options = {}) {
+  const { curve, curveName = translate("Модель Маргулеса"), pointName, pressure } = options;
+  draw(el, () => {
+    const traces = [];
+    if (curve) traces.push(curveTrace(curve, curveName, css("--accent")));
+    if (rows.length) traces.push(experimentTrace(rows, pointName));
+    return {
+      data: pressure ? pressureTraces(traces) : [boundaryTrace(), ...traces],
+      layout: { xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(pressure ? translate("P, кПа") : GE) },
+    };
+  });
 }
 
 export function referenceChart(el, series) {
   draw(el, () => {
     const data = [boundaryTrace()];
     series.forEach(({ temperature, curve, rows }, index) => {
-      const label = temperature.toLocaleString("ru-RU") + " K";
+      const label = temperature.toLocaleString(document.documentElement.lang) + " K";
       const color = methodColor(index ? "gauss_step" : "gauss");
-      const line = curveTrace(curve, "Модель · " + label, color);
+      const line = curveTrace(curve, `${translate("Модель ·")} ` + label, color);
       line.line.dash = index ? "dash" : "solid";
       data.push(line);
       if (rows.length) {
-        const points = experimentTrace(rows, "Точки · " + label);
+        const points = experimentTrace(rows, `${translate("Точки ·")} ` + label);
         points.marker.color = color;
         points.marker.symbol = index ? "diamond" : "circle";
-        points.hovertemplate = "x₂ = %{x:.4f}<br>Gᴱ = %{y:.1f} Дж/моль<extra>" + label + "</extra>";
+        points.hovertemplate = `x₂ = %{x:.4f}<br>${translate("Gᴱ = %{y:.1f} Дж/моль")}<extra>` + label + "</extra>";
         data.push(points);
       }
     });
@@ -133,25 +169,39 @@ export function crossChart(el, result, quantity) {
   const measured = result.mode === quantity;
   draw(el, () => ({
     data: [
-      { type: "scatter", mode: "lines", name: "Модель Маргулеса", x: result.x, y: result[quantity], line: { color: css("--accent") } },
-      { type: "scatter", mode: "lines", name: "Идеальный раствор", x: [0, 1],
+      { type: "scatter", mode: "lines", name: translate("Модель Маргулеса"), x: result.x, y: result[quantity], line: { color: css("--accent") } },
+      { type: "scatter", mode: "lines", name: translate("Идеальный раствор"), x: [0, 1],
         y: quantity === "pressure" ? [result.p1, result.p2] : [0, 0], line: { color: css("--text-2"), dash: "dot" } },
-      ...(measured ? [{ type: "scatter", mode: "markers", name: "Исходные точки",
+      ...(measured ? [{ type: "scatter", mode: "markers", name: translate("Исходные точки"),
         x: result.points.map(p => p[0]), y: result.points.map(p => p[1]), marker: { color: css("--text") } }] : []),
     ],
-    layout: { xaxis: axis(X2), yaxis: axis(quantity === "pressure" ? "P, кПа" : GE) },
+    layout: { xaxis: axis(X2), yaxis: axis(quantity === "pressure" ? translate("P, кПа") : GE) },
   }));
 }
 
 export function fitChart(el, runs, rows) {
-  draw(el, () => ({
-    data: [
-      boundaryTrace(),
-      ...runs.filter((r) => r.curve).map((r) => curveTrace(r.curve, r.method_label, methodColor(r.method), runs.length > 1 ? 1.8 : 2.4, runs.length > 1 ? methodDash(r.method) : "solid")),
+  const pressure = runs[0].metrics?.pressure;
+  draw(el, () => {
+    const traces = [
+      ...runs.filter(r => r.curve).map(r => curveTrace(r.curve, r.method_label, methodColor(r.method), runs.length > 1 ? 1.8 : 2.4, runs.length > 1 ? methodDash(r.method) : "solid")),
       experimentTrace(rows),
-    ],
-    layout: { xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(GE) },
-  }));
+    ];
+    if (pressure) {
+      pressureTraces(traces);
+    } else {
+      traces.unshift(boundaryTrace());
+    }
+    const title = (pressure ? "P" : "Gᴱ") + ", " + runs[0].unit;
+    for (const trace of traces) {
+      trace.hovertemplate = `x₂ = %{x:.4f}<br>%{y:.7g} ${runs[0].unit}<extra>%{fullData.name}</extra>`;
+    }
+    const x = rows.filter(r=>!r.boundary).map(r=>r.x2);
+    const shapes = x.length ? [[0,Math.min(...x)], [Math.max(...x),1]].map(([x0,x1]) => ({
+      type:"rect", x0, x1, yref:"paper", y0:0, y1:1, layer:"below",
+      fillcolor:css("--text"), opacity:0.045, line:{width:0},
+    })) : [];
+    return { data: traces, layout: { shapes, xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(title) } };
+  });
 }
 
 export function residualChart(el, runs) {
@@ -165,13 +215,13 @@ export function residualChart(el, runs) {
         y: pts.map((r) => ((r.gmod - r.gexp) / Math.abs(r.gexp)) * 100),
         marker: { size: 8, symbol: methodSymbol(run.method), color: methodColor(run.method) },
         line: { width: 1.2, dash: methodDash(run.method), color: methodColor(run.method) },
-        hovertemplate: `x₂ = %{x:.4f}<br>отклонение = %{y:+.2f} %<extra>${run.method_label}</extra>`,
+        hovertemplate: `x₂ = %{x:.4f}<br>${translate("отклонение = %{y:+.2f} %")}<extra>${run.method_label}</extra>`,
       };
     }),
     layout: {
       showlegend: runs.length > 1,
       xaxis: axis(X2, { range: [0, 1] }),
-      yaxis: axis("(G<sup>E</sup><sub>мод</sub> − G<sup>E</sup><sub>эксп</sub>) / |G<sup>E</sup><sub>эксп</sub>|, %", { zerolinewidth: 1.5 }),
+      yaxis: axis(runs[0].metrics?.pressure ? translate("(Pмод − Pэксп) / Pэксп, %") : `(G<sup>E</sup><sub>${translate("мод")}</sub> − G<sup>E</sup><sub>${translate("эксп")}</sub>) / |G<sup>E</sup><sub>${translate("эксп")}</sub>|, %`, { zerolinewidth: 1.5 }),
     },
   }));
 }
@@ -183,12 +233,23 @@ export function convergenceChart(el, runs) {
       type: "scatter", mode: "lines",
       x: run.history.it.map((i) => i + 1), y: run.history.f,
       line: { width: 2, dash: methodDash(run.method), color: methodColor(run.method) },
-      hovertemplate: `итерация %{x}<br>F = %{y:.4g}<extra>${run.method_label}</extra>`,
+      hovertemplate: `${translate("итерация %{x}")}<br>F = %{y:.4g}<extra>${run.method_label}</extra>`,
     })),
     layout: {
       showlegend: runs.length > 1,
-      xaxis: axis("Итерация", { type: "log" }),
-      yaxis: axis("F(A<sub>12</sub>, A<sub>21</sub>), (Дж/моль)<sup>2</sup>", { type: "log" }),
+      xaxis: axis(translate("Итерация"), { type: "log" }),
+      yaxis: axis(`F, (${runs[0].unit})²`, { type: "log" }),
     },
+  }));
+}
+
+export function differenceChart(el, runs, base, unit) {
+  draw(el, () => ({
+    data: runs.map(run => ({ ...curveTrace({
+      x: run.curve.x, y: run.curve.y.map((y,i) => y - base.curve.y[i]),
+    }, run.method_label, methodColor(run.method), 2, methodDash(run.method)),
+      hovertemplate: `x₂ = %{x:.4f}<br>Δ = %{y:.6g} ${unit}<extra>%{fullData.name}</extra>`,
+    })),
+    layout: { xaxis: axis(X2), yaxis: axis(`${translate("Разность моделей,")} ` + unit), hovermode: "x unified" },
   }));
 }

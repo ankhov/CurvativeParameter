@@ -6,35 +6,40 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a></nav>
+    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">{% ui 'Наборы данных' %}</a></nav>
     <h1>{{ table.title }}</h1>
     <div class="meta-list">
-      {% if table.solution and table.solution not in table.title %}<span>Система: <b>{{ table.solution }}</b></span>{% endif %}
+      {% if table.solution and table.solution not in table.title %}<span>{% ui 'Система:' %} <b>{{ table.solution }}</b></span>{% endif %}
       <span>T = <b>{{ table.temperature|floatformat:2 }} K</b></span>
-      <span>Точек: <b>{{ points|length }}</b></span>
-      {% if not table.owner_id %}<span class="badge">общий набор</span>{% endif %}
+      {% if table.saturation %}
+      <span>P₁⁰ = <b>{{ table.p1_sat }} {% ui 'кПа' %}</b></span>
+      <span>P₂⁰ = <b>{{ table.p2_sat }} {% ui 'кПа' %}</b></span>
+      {% endif %}
+      <span>{% ui 'Точек:' %} <b>{{ points|length }}</b></span>
+      {% if not table.owner_id %}<span class="badge">{% ui 'общий набор' %}</span>{% endif %}
     </div>
   </div>
   <div class="row">
-    <a class="btn btn--primary" href="{% url 'calculate' %}?dataset={{ table.pk }}">{% include "_icon.html" with name="play" %} Рассчитать</a>
+    <a class="btn" href="{% url 'dataset_create' %}?copy={{ table.pk }}{% if table.saturation %}&amp;mode=pressure{% endif %}">{% ui 'Создать копию' %}</a>
+    <a class="btn btn--primary" href="{% url 'calculate' %}?{% if table.saturation %}mode=pressure&amp;{% endif %}dataset={{ table.pk }}">{% include "_icon.html" with name="play" %} {% ui 'Рассчитать' %}</a>
   </div>
 </div>
 
 <div class="dataset-workspace">
   <section class="card">
-    <div class="card__head"><h2>Изотерма G<sup>E</sup>(x<sub>2</sub>)</h2><span class="small faint" id="eval-caption">экспериментальные точки</span></div>
+    <div class="card__head"><h2>{% ui 'Изотерма' %} {% if table.saturation %}P{% else %}G<sup>E</sup>{% endif %}(x<sub>2</sub>)</h2><span class="small faint" id="eval-caption">{% ui 'экспериментальные точки' %}</span></div>
     <div class="card__body"><div class="chart" id="dataset-chart"></div></div>
-  <nav class="card__foot row" aria-label="Анализ изотермы">
-    <a class="btn btn--analysis" href="{% url 'compare_isotherms' table.pk %}">{% include "_icon.html" with name="flask" %} Сравнить изотермы</a>
+  <nav class="card__foot row" aria-label="{% ui 'Анализ изотермы' %}">
+    {% if not table.saturation %}<a class="btn btn--analysis" href="{% url 'compare_isotherms' table.pk %}">{% include "_icon.html" with name="flask" %} {% ui 'Сравнить изотермы' %}</a>{% endif %}
     {% include "_crosscheck_button.html" with dataset_id=table.pk only %}
   </nav>
   <details class="dataset-disclosure"{% if prefill.a12 and prefill.a21 %} open{% endif %}>
-    <summary>Проверить свои параметры A₁₂ и A₂₁</summary>
+    <summary>{% ui 'Проверить свои параметры A₁₂ и A₂₁' %}</summary>
   <form id="eval-form" method="post" action="{% url 'api_evaluate' table.pk %}" novalidate>
     {% csrf_token %}
 
     <div class="card__body">
-      <p class="small muted" id="parameter-hint" style="margin-bottom:16px">Оба параметра безразмерны, допустимые значения — от −50 до 50. Порядок компонентов в источнике параметров должен совпадать с порядком в наборе.</p>
+      <p class="small muted" id="parameter-hint" style="margin-bottom:16px">{% ui 'Оба параметра безразмерны, допустимые значения — от −50 до 50. Порядок компонентов в источнике параметров должен совпадать с порядком в наборе.' %}</p>
       <div class="input-group">
         <div class="field">
           <label class="label" for="a12">A<sub>12</sub></label>
@@ -46,23 +51,21 @@
           <input class="input input--mono" id="a21" name="a21" inputmode="decimal" aria-describedby="parameter-hint" required value="{{ prefill.a21 }}" placeholder="0.000">
           <span class="error-text" id="a21-error" hidden></span>
         </div>
+        <button class="btn" type="submit" id="eval-submit">{% ui 'Построить модель' %}</button>
       </div>
-      <div id="eval-output" aria-live="polite" style="margin-top:16px"></div>
-    </div>
-    <div class="card__foot">
-      <button class="btn" type="submit" id="eval-submit">Построить модель</button>
+      <div id="eval-output" aria-live="polite"></div>
     </div>
   </form>
   </details>
   </section>
   <details class="card dataset-disclosure">
-    <summary>Экспериментальные точки ({{ points|length }})</summary>
-    <div class="card__body table-wrap table-scroll" tabindex="0" role="region" aria-label="Экспериментальные точки">
+    <summary>{% ui 'Экспериментальные точки (' %}{{ points|length }})</summary>
+    <div class="card__body table-wrap table-scroll" tabindex="0" role="region" aria-label="{% ui 'Экспериментальные точки' %}">
       <table class="table table--compact">
-        <thead><tr><th class="num">№</th><th class="num">Мольная доля<span class="column-unit">x₂</span></th><th class="num">Энергия Gᴱ<span class="column-unit">Дж/моль</span></th></tr></thead>
+        <thead><tr><th class="num">№</th><th class="num">{% ui 'Мольная доля' %}<span class="column-unit">x₂</span></th><th class="num">{% if table.saturation %}{% ui 'Давление P' %}<span class="column-unit">{% ui 'кПа' %}</span>{% else %}{% ui 'Энергия Gᴱ' %}<span class="column-unit">{% ui 'Дж/моль' %}</span>{% endif %}</th></tr></thead>
         <tbody>
           {% for p in points %}
-          <tr><td class="num faint">{{ forloop.counter }}</td><td class="num">{{ p.x_value|floatformat:4 }}</td><td class="num">{{ p.y_value|floatformat:1 }}</td></tr>
+          <tr><td class="num faint">{{ forloop.counter }}</td><td class="num">{{ p.x_value|floatformat:4 }}</td><td class="num">{% if table.saturation %}{{ p.y_value }}{% else %}{{ p.y_value|floatformat:1 }}{% endif %}</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -70,17 +73,17 @@
   </details>
 
   <section class="card{% if results %} card--flush{% endif %}">
-    <div class="card__head"><h2>Мои расчёты по этому набору</h2></div>
+    <div class="card__head"><h2>{% ui 'Мои расчёты по этому набору' %}</h2></div>
     {% if results %}
     <div class="card__body table-wrap">
       <table class="table table--compact">
-        <thead><tr><th>Метод</th><th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th></tr></thead>
+        <thead><tr><th>{% ui 'Метод' %}</th><th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th></tr></thead>
         <tbody>
           {% for r in results %}
           <tr>
-            <td><a class="row-link row" style="gap:8px" href="{% url 'result_detail' r.pk %}"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span>{{ r.algorithm }}</a></td>
-            <td class="num">{{ r.param_a|floatformat:4 }}</td>
-            <td class="num">{{ r.param_b|floatformat:4 }}</td>
+            <td><a class="row-link row" style="gap:8px" href="{% url 'result_detail' r.pk %}"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span>{{ r.algorithm|ui }}</a></td>
+            <td class="num">{% if r.method == "all" %}—{% else %}{{ r.param_a|floatformat:4 }}{% endif %}</td>
+            <td class="num">{% if r.method == "all" %}—{% else %}{{ r.param_b|floatformat:4 }}{% endif %}</td>
             <td class="num">{{ r.average_op|floatformat:2|default:"—" }}</td>
           </tr>
           {% endfor %}
@@ -88,13 +91,13 @@
       </table>
     </div>
     {% else %}
-    <p class="card__body muted">Расчётов пока нет.</p>
+    <p class="card__body muted">{% ui 'Расчётов пока нет.' %}</p>
     {% endif %}
   </section>
     {% if can_edit %}
-    <form method="post" action="{% url 'dataset_delete' table.pk %}" data-confirm="Удалить набор «{{ table.title }}»? Сохранённые результаты останутся в истории без привязки к набору.">
+    <form method="post" action="{% url 'dataset_delete' table.pk %}" data-confirm="{% ui 'Удалить набор «' %}{{ table.title }}{% ui '»? Сохранённые результаты останутся в истории без привязки к набору.' %}">
       {% csrf_token %}
-      <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} Удалить</button>
+      <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} {% ui 'Удалить' %}</button>
     </form>
     {% endif %}
 

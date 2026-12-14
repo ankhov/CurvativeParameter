@@ -1,3 +1,4 @@
+import { translate } from "./locale.js";
 // Orthographic view of a smooth union of two moving liquid volumes.
 // Solve for the visible depth directly, then use its gradient for the studio reflections.
 const fragment = `
@@ -116,7 +117,7 @@ function tick(now) {
 function update() {
   cancelAnimationFrame(frame);
   toggle.classList.toggle('paused',paused);
-  toggle.setAttribute('aria-label',paused ? 'Включить анимацию' : 'Приостановить анимацию');
+  toggle.setAttribute('aria-label',paused ? translate("Включить анимацию") : translate("Приостановить анимацию"));
   if (!visible || paused || document.hidden) return;
   last = performance.now();
   frame = requestAnimationFrame(tick);

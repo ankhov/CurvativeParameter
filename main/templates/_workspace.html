@@ -1,0 +1,14 @@
+<section class="desk">
+  <span class="eyebrow">Curvative Parameter</span>
+  <h1>{% ui 'Рабочее пространство' %}</h1>
+  <div class="desk-actions">
+    <a href="{% url 'calculate' %}"><span>01 / Gᴱ</span><strong>{% ui 'Расчёт по энергии ↗' %}</strong></a>
+    <a href="{% url 'calculate' %}?mode=pressure"><span>02 / P</span><strong>{% ui 'Расчёт по давлению ↗' %}</strong></a>
+    <a href="{% url 'dataset_create' %}"><span>03 / CSV</span><strong>{% ui 'Добавить данные ↗' %}</strong></a>
+  </div>
+  <div class="point-tools">
+    <a class="btn" href="{% url 'calculate' %}?method=all">{% ui 'Сравнить пять методов' %}</a>
+    <a class="btn" href="{% url 'crosscheck' %}">{% ui 'Пересчёт по A₁₂ и A₂₁' %}</a>
+    <a class="btn" href="{% url 'dataset_list' %}">{% ui 'Наборы ·' %} {{ dataset_count }}</a>
+  </div>
+</section>

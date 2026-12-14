@@ -1,4 +1,6 @@
-import { draw, pointsChart } from "./charts.js?v=6";
+import { translate } from "./locale.js";
+import { pending } from "./pending.js";
+import { draw, pointsChart } from "./charts.js?v=9";
 
 const { rows, curve } = JSON.parse(document.getElementById("quick-plot-data").textContent);
 const chart = document.getElementById("fit-plot");
@@ -8,13 +10,13 @@ function show(mode) {
   for (const button of controls.querySelectorAll("[data-plot]")) {
     button.setAttribute("aria-pressed", String(button.dataset.plot === mode));
   }
-  if (mode === "curve") return pointsChart(chart, rows, curve, "Модель Маргулеса", "Исходные точки");
+  if (mode === "curve") return pointsChart(chart, rows, { curve, pointName: translate("Исходные точки") });
   draw(chart, () => ({
     data: [{ type: "scatter", mode: "markers", x: rows.map(r => r.x2), y: rows.map(r => r.gmod - r.gexp),
       marker: { size: 9, color: getComputedStyle(chart).getPropertyValue("--accent").trim() },
-      hovertemplate: "x₂ = %{x:.4f}<br>ΔGᴱ = %{y:+.2f} Дж/моль<extra></extra>" }],
+      hovertemplate: `x₂ = %{x:.4f}<br>${translate("ΔGᴱ = %{y:+.2f} Дж/моль")}<extra></extra>` }],
     layout: { showlegend: false, xaxis: { title: "x₂", range: [0, 1] },
-      yaxis: { title: "Gᴱ мод. − Gᴱ исх., Дж/моль", rangemode: "tozero", automargin: true } },
+      yaxis: { title: translate("Gᴱ мод. − Gᴱ исх., Дж/моль"), rangemode: "tozero", automargin: true } },
   }));
 }
 
@@ -31,7 +33,19 @@ const observer = new IntersectionObserver(entries => {
   observer.disconnect();
   const script = document.createElement("script");
   script.src = chart.dataset.src;
-  script.onload = enableChart;
+  const done = pending(chart, translate("Загружаем график…"), "plot");
+  script.onload = () => {
+    done();
+    if (window.Plotly?.react) enableChart();
+    else chartError();
+  };
+  function chartError() {
+    controls.remove();
+    chart.classList.add("chart-failed");
+    chart.hidden = false;
+    chart.textContent = translate("График не загрузился. Результаты доступны в таблице ниже.");
+  }
+  script.onerror = () => { done(); chartError(); };
   document.head.append(script);
 });
 observer.observe(document.querySelector(".fit-body"));
@@ -47,15 +61,16 @@ transfer.addEventListener("click", () => {
       solution: fields.solution.value, temperature: fields.temperature.value, points: fields.points.value,
     }));
   } catch {
-    note.textContent = "Браузер запретил временное хранение. Исходные точки можно скопировать из формы на этой странице.";
+    note.textContent = translate("Браузер запретил временное хранение. Исходные точки можно скопировать из формы на этой странице.");
     return;
   }
   location.assign(transfer.dataset.url);
 });
 document.getElementById("quick-form").addEventListener("input", () => {
+  document.getElementById("fit-source").hidden = true;
   document.getElementById("fit-edited").hidden = false;
-  transfer.form.elements.output.textContent = "Скачать предыдущий результат";
+  transfer.form.elements.output.querySelector("span").textContent = translate("Предыдущий CSV");
   transfer.disabled = true;
   document.querySelector("#check-pressure").disabled = true;
-  note.textContent = "Чтобы перенести изменённые данные, сначала обновите подбор.";
+  note.textContent = translate("Чтобы перенести изменённые данные, сначала обновите подбор.");
 });

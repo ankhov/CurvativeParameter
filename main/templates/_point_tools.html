@@ -1,0 +1,7 @@
+<div class="point-tools point-edit" data-point-tools hidden>
+  <button class="btn btn--sm" type="button" data-edit>{% include "_icon.html" with name="table" %}{% ui 'Таблица' %}</button>
+  <button class="btn btn--sm btn--ghost" type="button" data-restore disabled>{% ui 'Восстановить' %}</button>
+  <button class="btn btn--sm btn--icon btn--ghost" type="button" data-forget disabled
+          aria-label="{% ui 'Удалить черновик' %}" title="{% ui 'Удалить черновик' %}">{% include "_icon.html" with name="trash" %}</button>
+  <div class="hint" role="status"></div>
+</div>

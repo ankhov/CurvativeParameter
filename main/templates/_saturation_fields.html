@@ -1,0 +1,7 @@
+{% load l10n %}
+      <div class="input-group">
+        <label class="field">{% ui 'P₁⁰, кПа' %}<input class="input" name="p1" value="{{ p1|default_if_none:''|unlocalize }}" inputmode="decimal" required></label>
+        <label class="field">{% ui 'P₂⁰, кПа' %}<input class="input" name="p2" value="{{ p2|default_if_none:''|unlocalize }}" inputmode="decimal" required></label>
+      </div>
+      <p class="hint">{% ui 'Введите давления насыщенного пара чистых компонентов при температуре изотермы.' %}</p>
+      {% include "_saturation_picker.html" %}

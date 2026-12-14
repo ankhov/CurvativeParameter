@@ -37,6 +37,7 @@ urlpatterns = [
     path("reference/", views.reference, name="reference"),
     path("reference/export.csv", views.reference_export, name="reference_export"),
 
+    path("api/datasets/<int:pk>/preview/", views.dataset_preview, name="dataset_preview"),
     path("api/calculate/", views.api_calculate, name="api_calculate"),
     path("api/datasets/<int:pk>/evaluate/", views.api_evaluate, name="api_evaluate"),
 ]

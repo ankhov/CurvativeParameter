@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 312">
+  <defs>
+    <radialGradient id="carbon" cx=".32" cy=".22" r=".8">
+      <stop stop-color="#90979e"/><stop offset=".24" stop-color="#474c52"/><stop offset=".63" stop-color="#14161b"/><stop offset=".89" stop-color="#08090c"/><stop offset="1" stop-color="#444954"/>
+    </radialGradient>
+    <radialGradient id="oxygen" cx=".32" cy=".21" r=".8">
+      <stop stop-color="#eefaff"/><stop offset=".22" stop-color="#a4d7ff"/><stop offset=".57" stop-color="#4c9dee"/><stop offset=".88" stop-color="#124787"/><stop offset="1" stop-color="#74baff"/>
+    </radialGradient>
+    <radialGradient id="hydrogen" cx=".32" cy=".19" r=".82">
+      <stop stop-color="#fff"/><stop offset=".34" stop-color="#e6e9ed"/><stop offset=".65" stop-color="#a9b1bb"/><stop offset=".9" stop-color="#555f70"/><stop offset="1" stop-color="#b6c2d0"/>
+    </radialGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#41454c"/><stop offset=".2" stop-color="#cbd1d9"/><stop offset=".36" stop-color="#939da8"/><stop offset=".8" stop-color="#1b1f28"/><stop offset="1" stop-color="#565f69"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".4" y2="1">
+      <stop stop-color="white" stop-opacity=".84"/><stop offset=".44" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#bbdaff" stop-opacity=".45"/>
+    </linearGradient>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#ffffff36"/></pattern>
+    <radialGradient id="fade"><stop offset=".5" stop-color="white"/><stop offset="1"/></radialGradient>
+    <mask id="field"><ellipse cx="270" cy="155" rx="270" ry="155" fill="url(#fade)"/></mask>
+    <g id="H"><circle r="26" fill="url(#hydrogen)" stroke="url(#rim)"/></g>
+    <g id="C"><circle r="54" fill="url(#carbon)" stroke="url(#rim)" stroke-width="1.5"/></g>
+    <rect rx="6" id="bond" x="0" y="-10" width="100" height="20" fill="url(#steel)"/>
+  </defs>
+  <rect width="540" height="312" fill="url(#grid)" mask="url(#field)"/>
+  <g fill="none" stroke="#a9c7e1" stroke-width=".8" transform="rotate(-16 270 150)">
+    <ellipse cx="270" cy="150" rx="256" ry="85" opacity=".28"/>
+    <ellipse cx="270" cy="150" rx="241" ry="72" stroke-dasharray="2 6" opacity=".5"/>
+  </g>
+  <g class="structure">
+    <use href="#bond" transform="translate(116 84) rotate(66)"/>
+    <use href="#H" x="116" y="84"/>
+    <use href="#bond" transform="translate(282 37) rotate(103)"/>
+    <use href="#H" x="282" y="37"/>
+    <use href="#bond" transform="translate(160 181) rotate(171)"/>
+    <use href="#H" x="61" y="197"/>
+    <use href="#bond" transform="translate(159 181) rotate(-32) scale(1.23 1.3)"/>
+    <use href="#bond" transform="translate(263 116) rotate(31) scale(1.32 1.3)"/>
+    <use href="#bond" transform="translate(376 184) rotate(-36) scale(1.06 1)"/>
+    <use href="#H" x="462" y="122"/>
+    <use href="#C" x="263" y="116"/>
+    <use href="#C" x="159" y="181"/>
+    <circle cx="376" cy="184" r="49" fill="url(#oxygen)" stroke="url(#rim)" stroke-width="1.5"/>
+    <use href="#bond" transform="translate(181 219) rotate(59) scale(.58 1)"/>
+    <use href="#H" transform="translate(210 268) scale(1.18)"/>
+    <use href="#bond" transform="translate(257 153) rotate(97) scale(.53 1)"/>
+    <use href="#H" transform="translate(251 204) scale(1.15)"/>
+  </g>
+  <path d="M403 200l42 44h67" fill="none" stroke="#9fcaff" stroke-opacity=".7"/>
+  <circle cx="403" cy="200" r="3" fill="white"/>
+  <text x="448" y="236" font-size="18" font-family="system-ui" fill="#cce6ff">C₂H₅OH</text>
+  <style>
+    @media (prefers-reduced-motion:no-preference) {
+      .structure { animation: arrive 1.3s ease-out; transform-origin:270px 156px }
+      @keyframes arrive { from { transform:translateY(8px) rotate(-6deg); opacity:0 } }
+    }
+  </style>
+</svg>

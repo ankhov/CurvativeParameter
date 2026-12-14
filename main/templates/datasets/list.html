@@ -1,13 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Наборы данных{% endblock %}
+{% block title %}{% ui 'Наборы данных' %}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Наборы данных</h1>
-    <p class="lead">Ваши и общие изотермы.</p>
+    <h1>{% ui 'Наборы данных' %}</h1>
+    <p class="lead">{% ui 'Ваши и общие изотермы.' %}</p>
   </div>
-  <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} Новый набор</a>
+  <div class="row">
+    <a class="btn" href="{% url 'dataset_create' %}?mode=pressure">{% ui '+ Набор давления' %}</a>
+    <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% ui '+ Набор энергии' %}</a>
+  </div>
 </div>
 
 <section class="card card--flush">
@@ -15,19 +18,20 @@
   <div class="card__body table-wrap">
     <table class="table dataset-list">
       <thead><tr>
-        <th>Название</th><th>Система</th><th class="num">T, K</th><th class="num">Точек</th><th>Добавлен</th><th></th>
+        <th>{% ui 'Название' %}</th><th>{% ui 'Величина' %}</th><th>{% ui 'Система' %}</th><th class="num">T, K</th><th class="num">{% ui 'Точек' %}</th><th>{% ui 'Добавлен' %}</th><th></th>
       </tr></thead>
       <tbody>
         {% for t in tables %}
         <tr>
           <td><a class="row-link" href="{% url 'dataset_detail' t.pk %}">{{ t.title }}</a>
-            {% if not t.owner_id %}<span class="badge" style="margin-left:6px">общий</span>{% endif %}</td>
+            {% if not t.owner_id %}<span class="badge" style="margin-left:6px">{% ui 'общий' %}</span>{% endif %}</td>
+          <td class="nowrap">{% if t.saturation %}{% ui 'P, кПа' %}{% else %}{% ui 'Gᴱ, Дж/моль' %}{% endif %}</td>
           <td class="muted">{{ t.solution|default:"—" }}</td>
           <td class="num">{{ t.temperature|floatformat:2 }}</td>
           <td class="num">{{ t.n_points }}</td>
           <td class="faint small nowrap">{{ t.created_at|date:"d.m.Y" }}</td>
           <td class="nowrap" style="text-align:right">
-            <a class="btn btn--sm" href="{% url 'calculate' %}?dataset={{ t.pk }}">Рассчитать</a>
+            <a class="btn btn--sm" href="{% url 'calculate' %}?{% if t.saturation %}mode=pressure&amp;{% endif %}dataset={{ t.pk }}">{% ui 'Рассчитать' %}</a>
           </td>
         </tr>
         {% endfor %}
@@ -37,9 +41,9 @@
   {% else %}
   <div class="empty">
     <div class="empty__icon">{% include "_icon.html" with name="table" size=44 %}</div>
-    <h3>Наборов пока нет</h3>
-    <p>Вставьте точки x<sub>2</sub>; G<sup>E</sup> из статьи или загрузите CSV — после этого можно запускать расчёт.</p>
-    <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} Добавить набор</a>
+    <h3>{% ui 'Наборов пока нет' %}</h3>
+    <p>{% ui 'Добавьте измерения энергии или давления вручную либо загрузите CSV.' %}</p>
+    <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} {% ui 'Добавить набор' %}</a>
   </div>
   {% endif %}
 </section>

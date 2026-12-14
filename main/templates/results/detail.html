@@ -1,21 +1,42 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{{ result.algorithm }} — {{ result.title }}{% endblock %}
+{% block title %}{{ result.algorithm|ui }} — {{ result.title }}{% endblock %}
 {% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <nav class="breadcrumbs"><a href="{% url 'result_list' %}">История</a> / расчёт №{{ result.pk }}</nav>
+    <nav class="breadcrumbs"><a href="{% url 'result_list' %}">{% ui 'История' %}</a> {% ui '/ расчёт №' %}{{ result.pk }}</nav>
     <h1>{{ result.title }}</h1>
-    <p class="lead">{{ result.created_at|date:"d.m.Y, H:i" }}{% if not result.table %} · исходный набор удалён{% endif %}</p>
+    <p class="lead">{{ result.created_at|date:"d.m.Y, H:i" }}{% if not result.table and not result.metrics.pressure and not result.metrics.energy %} {% ui '· исходный набор удалён' %}{% endif %}</p>
   </div>
-  <form method="post" action="{% url 'result_delete' result.pk %}" data-confirm="Удалить этот результат из истории?">
-    {% csrf_token %}
-    <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} Удалить</button>
-  </form>
+  <div class="row report-actions">
+    {% if result_json.dataset %}
+      <a class="btn btn--primary" href="{% url 'calculate' %}?repeat={{ result.pk }}">
+        {% include "_icon.html" with name="play" %} {% ui 'Повторить с этими точками' %}
+      </a>
+    {% endif %}
+    <form method="post" action="{% url 'result_delete' result.pk %}" data-confirm="{% ui 'Удалить этот результат из истории?' %}">
+      {% csrf_token %}
+      <button class="btn btn--danger" type="submit">{% include "_icon.html" with name="trash" %} {% ui 'Удалить' %}</button>
+    </form>
+  </div>
 </div>
 
+<details class="report-downloads card">
+  <summary>{% include "_icon.html" with name="download" %} {% ui 'Отчёт и исходные данные' %}</summary>
+  <form method="get" action="{% url 'result_export' result.pk %}">
+    {% if result_json.dataset %}
+      <select class="select" name="lang" aria-label="{% ui 'Язык отчёта' %}">
+        <option value="ru">{% ui 'Русский' %}</option>
+        <option value="en" {% if request.LANGUAGE_CODE == "en" %}selected{% endif %}>English</option>
+      </select>
+      <button class="btn" name="format" value="docx">{% ui 'Отчёт DOCX' %}</button>
+      <button class="btn" name="format" value="zip">{% ui 'Архив · DOCX, CSV, JSON, LaTeX, Python' %}</button>
+    {% endif %}
+    <a class="btn" href="{% url 'result_export' result.pk %}?format=json">{% ui 'Скачать JSON' %}</a>
+  </form>
+</details>
 <div id="result-view"></div>
 {{ result_json|json_script:"result-data" }}
 {% endblock %}
