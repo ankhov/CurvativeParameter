@@ -1,72 +1,91 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Расчёт{% endblock %}
+{% block title %}{% ui 'Расчёт' %}{% endblock %}
 {% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Расчёт параметров A<sub>12</sub>, A<sub>21</sub></h1>
-    <p class="lead">Подберите параметры Маргулеса по изотерме и сравните модель с экспериментом.</p>
+    <h1>{% ui 'Расчёт параметров A' %}<sub>12</sub>, A<sub>21</sub></h1>
+    <p class="lead">{% ui 'Подберите параметры Маргулеса по изотерме и сравните модель с экспериментом.' %}</p>
   </div>
-  {% include "_crosscheck_button.html" with dataset_id=selected button_id="cross-link" only %}
+  <a class="btn btn--analysis" href="{% url 'crosscheck' %}">{% ui 'Пересчёт по A₁₂ и A₂₁' %}</a>
 </div>
 
-{% if not tables %}
-  <div class="card">
-    <div class="empty">
-      <div class="empty__icon">{% include "_icon.html" with name="table" size=44 %}</div>
-      <h3>Нет наборов данных</h3>
-      <p>Добавьте температуру и точки x₂, Gᴱ вручную или из CSV.</p>
-      <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% include "_icon.html" with name="plus" %} Добавить набор</a>
-    </div>
-  </div>
-{% else %}
+<nav class="tabs" aria-label="{% ui 'Исходная величина' %}" style="margin-bottom:20px">
+  <a class="tab" href="{% url 'calculate' %}" {% if not pressure_fit %}aria-current="page"{% endif %}>{% ui 'По энергии Gᴱ' %}</a>
+  <a class="tab" href="{% url 'calculate' %}?mode=pressure" {% if pressure_fit %}aria-current="page"{% endif %}>{% ui 'По давлению P' %}</a>
+</nav>
 <div class="grid grid--sidebar">
   <form id="calc-form" class="card sticky" method="post" action="{% url 'api_calculate' %}" novalidate>
     {% csrf_token %}
     <div class="card__body">
       <div class="field">
-        <label class="label" for="dataset">Набор данных</label>
-        <select class="select" id="dataset" name="dataset" required>
+        <label class="label" for="dataset">{% ui 'Набор данных' %}</label>
+        <select class="select" id="dataset" name="dataset">
           {% for t in tables %}
-            <option value="{{ t.pk }}" {% if t.pk == selected %}selected{% endif %} {% if t.n_points < 2 %}disabled{% endif %}>
-              {{ t.title }} — {{ t.temperature|floatformat:2 }} K, {{ t.n_points }} т.
+            <option value="{{ t.pk }}" {% if t.pk == selected %}selected{% endif %} {% if t.n_points < 2 %}disabled{% endif %}
+              data-preview="{% url 'dataset_preview' t.pk %}" data-url="{% url 'dataset_detail' t.pk %}" data-info="T = {{ t.temperature }} K{% if pressure_fit %} · P₁⁰ = {{ t.p1_sat }} {% ui 'кПа · P₂⁰ =' %} {{ t.p2_sat }} {% ui 'кПа' %}{% endif %} {% ui '· Точек:' %} {{ t.n_points }}">
+              {{ t.title }} — {{ t.temperature|floatformat:2 }} K, {{ t.n_points }} {% ui 'т.' %}
             </option>
           {% endfor %}
+          <option value="">{% ui 'Ввести точки вручную' %}</option>
         </select>
-        <a class="hint" href="{% url 'dataset_create' %}">+ Добавить новый набор</a>
+        <p class="hint" id="dataset-info" aria-live="polite"></p>
+        <a class="hint" id="dataset-detail" hidden>{% ui 'Посмотреть точки набора' %}</a>
+        <a class="hint" href="{% url 'dataset_create' %}{% if pressure_fit %}?mode=pressure{% endif %}">{% ui '+ Новый набор или импорт CSV' %}</a>
       </div>
-
-      <fieldset class="field choice-list" style="margin-top:20px">
-        <legend class="label" style="margin-bottom:8px">Метод оптимизации</legend>
-        {% for key, label in methods %}
-          <label class="choice">
-            <input type="radio" name="method" value="{{ key }}" {% if key == "gradient_step" and not compare_methods %}checked{% endif %}>
-            <span class="choice__dot" style="--swatch: var(--m-{{ key }})"></span>
-            <span class="choice__title">{{ label }}</span>
-            <span class="choice__desc">
-              {% if key == "gauss" %}Покоординатный спуск, шаг 0,001
-              {% elif key == "gauss_step" %}Шаг растёт при серии успехов, дробится при неудаче
-              {% elif key == "gradient" %}Аналитический градиент, постоянный шаг α = 1/L
-              {% elif key == "gradient_step" %}Шаг ×1,05 при улучшении, ×0,5 с откатом при ухудшении
-              {% elif key == "annealing" %}Стохастический глобальный поиск, критерий Метрополиса{% endif %}
-            </span>
+      <input type="hidden" name="mode" value="{% if pressure_fit %}pressure{% else %}energy{% endif %}">
+      <fieldset id="manual-data" class="stack" style="border:0;padding:0;margin:16px 0 0;min-width:0" {% if tables %}hidden disabled{% endif %}>
+        {% if pressure_fit %}
+          {% include "_pressure_fields.html" %}
+        {% else %}
+          <label class="field">{% ui 'Температура, K' %}
+            <input class="input" name="temperature" inputmode="decimal" required placeholder="298,15">
           </label>
-        {% endfor %}
-        <label class="choice choice--compare">
-          <input type="radio" name="method" value="all" {% if compare_methods %}checked{% endif %}>
-          <span class="choice__dot" style="--swatch: conic-gradient(var(--m-gauss) 0 20%, var(--m-gauss_step) 0 40%, var(--m-gradient) 0 60%, var(--m-gradient_step) 0 80%, var(--m-annealing) 0)"></span>
-          <span class="choice__title">Сравнить все методы</span>
-          <span class="choice__desc">Пять расчётов на одних данных, без сохранения</span>
-        </label>
+          <label class="field">{% ui 'Точки x₂ и Gᴱ, Дж/моль' %}
+            <textarea class="textarea" name="points" rows="6" placeholder="x2;GE&#10;0.2;320&#10;0.5;500&#10;0.8;320" required aria-describedby="energy-format"></textarea>
+          </label>
+          {% include "_point_tools.html" %}
+          <p class="hint" id="energy-format">{% ui 'Введите от 2 до 500 строк. Укажите долю второго компонента и энергию через точку с запятой или табуляцию. Значения x₂ должны быть разными и строго между 0 и 1.' %}</p>
+        {% endif %}
+        <details>
+          <summary>{% ui 'Сохранить как набор' %}</summary>
+          <label class="field">{% ui 'Название набора' %}
+            <input class="input" name="title" maxlength="200" placeholder="{% ui '1-хлорбутан + этанол' %}">
+          </label>
+          <button class="btn btn--block" type="button" id="save-dataset">{% ui 'Сохранить и выбрать' %}</button>
+        </details>
       </fieldset>
+      <div class="field method-control">
+        <label for="method" class="label">{% ui 'Метод оптимизации' %}</label>
+        <select id="method" class="select" name="method">
+          {% for key,label in methods %}
+          <option value="{{ key }}" {% if key == "gradient_step" and not compare_methods %}selected{% endif %}>{{ label|ui }}</option>
+          {% endfor %}
+          <option value="all" {% if compare_methods %}selected{% endif %}>{% ui 'Сравнить все методы' %}</option>
+        </select>
+        <details class="hint"><summary>{% ui 'Как работают методы' %}</summary>
+        {% for key,label in methods %}
+          <p><strong>{{ label|ui }}</strong><br>
+              {% if key == "gauss" %}{% ui 'Покоординатный спуск, шаг 0,001' %}
+              {% elif key == "gauss_step" %}{% ui 'Шаг растёт при серии успехов, дробится при неудаче' %}
+              {% elif key == "gradient" %}{% if pressure_fit %}{% ui 'Аналитический градиент, уменьшение шага при росте ошибки' %}{% else %}{% ui 'Аналитический градиент, постоянный шаг α = 1/L' %}{% endif %}
+              {% elif key == "gradient_step" %}{% ui 'Шаг ×1,05 при улучшении, ×0,5 с откатом при ухудшении' %}
+              {% elif key == "annealing" %}{% ui 'Стохастический глобальный поиск, критерий Метрополиса' %}{% endif %}
+          </p>
+        {% endfor %}
+        </details>
+        <input type="hidden" name="save_comparison" value="1">
+        <small class="hint">{% ui 'Результат сохранится в истории.' %}</small>
+      </div>
     </div>
     <div class="card__foot">
       <button class="btn btn--primary btn--block" type="submit" id="calc-submit" disabled>
-        {% include "_icon.html" with name="play" %} <span>Рассчитать</span>
+        {% include "_icon.html" with name="play" %} <span>{% ui 'Рассчитать' %}</span>
       </button>
-      <noscript><button class="btn" type="submit">Получить результат в JSON</button></noscript>
+      <button id="save-submit" type="submit" formaction="{% url 'dataset_create' %}?mode={% if pressure_fit %}pressure{% else %}energy{% endif %}" hidden>{% ui 'Сохранить набор' %}</button>
+      <noscript><button class="btn" type="submit">{% ui 'Получить результат в JSON' %}</button></noscript>
     </div>
   </form>
 
@@ -74,13 +93,12 @@
     <div class="card" data-state="empty">
       <div class="empty">
         <div class="empty__icon">{% include "_icon.html" with name="chart" size=44 %}</div>
-        <h3>Результат появится здесь</h3>
-        <p>Выберите набор данных и метод, затем нажмите «Рассчитать». Одиночный расчёт сохраняется в историю.</p>
+        <h3>{% ui 'Результат появится здесь' %}</h3>
+        <p>{% ui 'Выберите набор или введите точки вручную. Укажите метод и нажмите «Рассчитать». Одиночный расчёт сохраняется в историю.' %}</p>
       </div>
     </div>
   </section>
 </div>
-{% endif %}
 {% endblock %}
 
-{% block scripts %}<script type="module" src="{% static 'js/calculate.js' %}"></script>{% endblock %}
+{% block scripts %}{% if replay %}{{ replay|json_script:"replay" }}{% endif %}<script type="module" src="{% static 'js/calculate.js' %}"></script>{% endblock %}

@@ -1,63 +1,52 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Подбор параметров Маргулеса по изотерме{% endblock %}
+{% block title %}{% ui 'Подбор параметров Маргулеса по изотерме' %}{% endblock %}
 {% block head %}
 {% include "_public_meta.html" with title="Подбор параметров Маргулеса по изотерме" description="Введите температуру и экспериментальные точки избыточной энергии Гиббса. Получите параметры Маргулеса, график остатков и CSV без регистрации." %}
 <link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
 {% block content %}
 <section class="workbench">
   <div class="workbench__intro">
-    <h1>Параметры Маргулеса<br>по вашей изотерме</h1>
-    <p>Загрузите данные и получите коэффициенты модели, график и оценку погрешности.</p>
+    <h1>{% ui 'Параметры Маргулеса' %}<br>{% ui 'по вашей изотерме' %}</h1>
+    <p>{% ui 'Загрузите данные и получите коэффициенты модели, график и оценку погрешности.' %}</p>
     <div class="home-actions">
       {% if user.is_authenticated %}
-        <a class="btn" href="{% url 'calculate' %}">Перейти к расчёту</a>
-        <a class="home-secondary" href="{% url 'dataset_create' %}">Добавить данные</a>
+        <a class="btn" href="{% url 'calculate' %}">{% ui 'Перейти к расчёту' %}</a>
+        <a class="home-secondary" href="{% url 'dataset_create' %}">{% ui 'Добавить данные' %}</a>
       {% else %}
-        <a class="btn" href="{% url 'quick_fit' %}?new=1">Начать расчёт <span aria-hidden="true">↗</span></a>
-        <a class="home-secondary" href="{% url 'quick_fit' %}">Открыть пример</a>
+        <a class="btn" href="{% url 'quick_fit' %}?new=1">{% ui 'Начать расчёт' %} <span aria-hidden="true">↗</span></a>
+        <a class="home-secondary" href="{% url 'quick_fit' %}">{% ui 'Открыть пример' %}</a>
       {% endif %}
     </div>
   </div>
   <div class="liquid">
     <canvas aria-hidden="true"></canvas>
-    <button type="button" hidden aria-label="Приостановить анимацию"></button>
+    <button type="button" hidden aria-label="{% ui 'Приостановить анимацию' %}"></button>
   </div>
 </section>
 {% if user.is_authenticated and recent_results %}
-  <div class="section-title"><h2>Последние расчёты</h2><a class="small" href="{% url 'result_list' %}">Вся история →</a></div>
-  <section class="card card--flush">
-    <div class="card__body table-wrap">
-      <table class="table">
-        <thead><tr><th>Набор данных</th><th>Метод</th><th class="num">A<sub>12</sub></th><th class="num">A<sub>21</sub></th><th class="num">δ̄, %</th><th>Дата</th></tr></thead>
-        <tbody>
-          {% for r in recent_results %}
-          <tr>
-            <td><a class="row-link" href="{% url 'result_detail' r.pk %}">{{ r.title }}</a></td>
-            <td class="nowrap"><span class="row" style="gap:8px"><span class="swatch" style="--swatch: var(--m-{{ r.method|default:'gauss' }})"></span>{{ r.algorithm }}</span></td>
-            <td class="num">{{ r.param_a|floatformat:4 }}</td>
-            <td class="num">{{ r.param_b|floatformat:4 }}</td>
-            <td class="num">{{ r.average_op|floatformat:2|default:"—" }}</td>
-            <td class="faint small nowrap">{{ r.created_at|date:"d.m.Y" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
+  <div class="section-title"><h2>{% ui 'Последние расчёты' %}</h2><a href="{% url 'result_list' %}">{% ui 'Вся история →' %}</a></div>
+  <div class="card">
+    {% for r in recent_results %}
+      <a class="desk-record" href="{% url 'result_detail' r.pk %}">
+        <strong>{{ r.title }}</strong>
+        <span>{{ r.algorithm|ui }}</span>
+        <time>{{ r.created_at|date:"d.m.Y H:i" }}</time>
+      </a>
+    {% endfor %}
+  </div>
 {% endif %}
-
 <section data-reveal>
-  <div class="section-title"><h2>Работа с изотермой</h2></div>
+  <div class="section-title"><h2>{% ui 'Работа с изотермой' %}</h2></div>
   <div class="home-flow">
-    <article><h3><a class="btn btn--analysis" href="{% url 'quick_fit' %}?new=1">{% include "_icon.html" with name="table" %} Подобрать по своим точкам</a></h3><p>Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.</p></article>
-    <article><h3><a class="btn btn--analysis" href="{% url 'calculate' %}">{% include "_icon.html" with name="flask" %} Сравнить пять методов</a></h3><p>В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.</p></article>
-    <article><h3>{% include "_crosscheck_button.html" only %}</h3><p>Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.</p></article>
+    <article><h3><a class="btn btn--analysis" href="{% url 'quick_fit' %}?new=1">{% include "_icon.html" with name="table" %} {% ui 'Подобрать по своим точкам' %}</a></h3><p>{% ui 'Вставьте столбцы из таблицы или загрузите CSV. Получите параметры и остатки без регистрации.' %}</p></article>
+    <article><h3><a class="btn btn--analysis" href="{% url 'calculate' %}">{% include "_icon.html" with name="flask" %} {% ui 'Сравнить пять методов' %}</a></h3><p>{% ui 'В личном кабинете сравните сходимость, погрешности и время расчёта на одном наборе.' %}</p></article>
+    <article><h3>{% include "_crosscheck_button.html" only %}</h3><p>{% ui 'Рассчитайте вторую величину по составу и давлениям насыщения чистых компонентов в личном кабинете.' %}</p></article>
   </div>
 </section>
 <section data-reveal class="home-library">
-  <div><h2>Справочник растворов</h2><p>Бинарных систем — {{ reference_systems }}. Наборов параметров — {{ reference.n }}{% if reference.n %}, от {{ reference.t_min|floatformat:0 }} до {{ reference.t_max|floatformat:0 }} K{% endif %}.</p></div>
-  <a class="btn" href="{% url 'reference' %}">Перейти в справочник</a>
+  <div><h2>{% ui 'Справочник растворов' %}</h2><p>{% ui 'Бинарных систем —' %} {{ reference_systems }}{% ui '. Наборов параметров —' %} {{ reference.n }}{% if reference.n %}{% ui ', от' %} {{ reference.t_min|floatformat:0 }} {% ui 'до' %} {{ reference.t_max|floatformat:0 }} K{% endif %}.</p></div>
+  <a class="btn" href="{% url 'reference' %}">{% ui 'Перейти в справочник' %}</a>
 </section>
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'js/home.js' %}"></script>{% endblock %}

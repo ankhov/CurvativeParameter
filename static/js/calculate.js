@@ -1,63 +1,151 @@
-import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=6";
+import { translate } from "./locale.js";
+import { pending } from "./pending.js";
+import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=10";
+
+import { validate } from "./points.js?v=2";
+import { pointsChart } from "./charts.js?v=9";
 
 const form = document.getElementById("calc-form");
+const languageNext = document.querySelector(".language-switch [name=next]");
+const originalNext = languageNext?.value;
 const output = document.getElementById("calc-output");
 const submit = document.getElementById("calc-submit");
-const dataset = form?.elements.dataset;
-if (dataset) {
-  const link = document.getElementById("cross-link");
-  function updateCrossLink() {
-    const url = new URL(link.href);
-    if (dataset.value && !dataset.selectedOptions[0].disabled) url.searchParams.set("dataset", dataset.value);
-    else url.searchParams.delete("dataset");
-    link.href = url.href;
-  }
-  updateCrossLink();
-  dataset.addEventListener("change", updateCrossLink);
-  window.addEventListener("pageshow", updateCrossLink);
+
+const manual = document.getElementById("manual-data");
+const save = document.getElementById("save-dataset");
+save.addEventListener("click", () => form.requestSubmit(document.getElementById("save-submit")));
+const select = form.elements.dataset;
+const info = document.getElementById("dataset-info");
+const detail = document.getElementById("dataset-detail");
+function selectSource() {
+  const option = select.selectedOptions[0];
+  manual.disabled = manual.hidden = Boolean(select.value);
+  info.textContent = option?.dataset.info || "";
+  detail.hidden = !select.value;
+  if (select.value) detail.href = option.dataset.url;
+  preview();
+
 }
+select.addEventListener("change", selectSource);
+window.addEventListener("pageshow", event => { if (!event.persisted) selectSource(); });
+let generation = 0;
+let timer;
+const pressure = form.elements.mode.value === "pressure";
+
+async function preview() {
+  const token = ++generation;
+  const url = select.selectedOptions[0]?.dataset.preview;
+  let points, issues = [];
+  if (url) {
+    output.innerHTML = `<p class="hint">${translate("Загрузка точек…")}</p>`;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      points = data.x.map((x,i) => [x, data.g[i]]);
+    } catch {
+      if (token === generation) output.innerHTML = `<p class="hint">${translate("Не удалось загрузить точки. Попробуйте выбрать набор заново.")}</p>`;
+      return;
+    }
+  } else {
+    ({points, issues} = validate(form.elements.points.value, pressure));
+  }
+  if (token !== generation) return;
+  points.sort((a,b) => a[0] - b[0]);
+  output.innerHTML = `<section class="card"><div class="card__body">
+    <span class="eyebrow">${translate("Исходные данные")}</span>
+    <h2>${url ? esc(select.selectedOptions[0].textContent.trim()) : `${translate("Эксперимент ·")} ` + points.length + ` ${translate("точек")}`}</h2>
+    ${issues.length ? '<p class="error-text">'+esc(issues.slice(0,3).join(" "))+'</p>' : ""}
+    ${points.length ? '<div class="chart"></div>' : `<p class="hint">${translate("Вставьте два столбца из Excel или перетащите CSV в поле точек.")}</p><button class="btn" type="button">${translate("Заполнить пример")}</button>`}
+    </div></section>`;
+  if (points.length) pointsChart(output.querySelector(".chart"), points.map(([x2,gexp]) => ({x2,gexp})), {pressure});
+  else if (!url && !form.elements.points.value.trim()) output.querySelector("button").onclick = () => {
+    const fields = form.elements;
+    fields.temperature.value ||= "298.15";
+    if (pressure) { fields.p1.value ||= "5"; fields.p2.value ||= "2"; }
+    fields.points.value = pressure ? "0.2;4.4322\n0.5;3.712\n0.8;2.7858" : "0.2;320\n0.5;500\n0.8;320";
+    fields.points.dispatchEvent(new Event("input", {bubbles:true}));
+  };
+  else output.querySelector("button")?.remove();
+}
+const replay = document.getElementById("replay");
+if (replay) {
+  select.value = "";
+  for (const [key,value] of Object.entries(JSON.parse(replay.textContent))) {
+    if (value !== "") form.elements[key].value = value;
+  }
+}
+selectSource();
+
+let revision = 0;
+form.addEventListener("input", event => {
+  if (event.target.name === "title") return;
+  revision++;
+  if (languageNext) languageNext.value = originalNext;
+  clearTimeout(timer);
+  generation++;
+  if (!submit.disabled && event.target !== select) timer = setTimeout(preview, 180);
+});
 
 function setBusy(busy) {
-  output.setAttribute("aria-busy", busy);
+  save.disabled = busy;
   submit.disabled = busy;
-  submit.querySelector("span").textContent = busy ? "Выполняется…" : "Рассчитать";
-}
-
-function showLoading(method) {
-  const slow = method === "annealing" || method === "all";
-  output.innerHTML = `
-    <div class="card"><div class="loading">
-      <div class="spinner" role="progressbar" aria-label="Расчёт выполняется"></div>
-      <div><strong>Выполняется расчёт…</strong>
-      <p class="small faint" style="margin-top:4px">${slow ? "Имитация отжига перебирает ~15 000 состояний — это может занять несколько секунд." : "Обычно это занимает доли секунды."}</p></div>
-    </div></div>`;
+  submit.querySelector("span").textContent = busy ? translate("Выполняется…") : translate("Рассчитать");
 }
 
 function showError(message) {
   output.innerHTML = `
     <div class="alert alert--error" role="alert">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg>
-      <div class="alert__body"><div class="alert__title">Расчёт не выполнен</div>${esc(message)}
-        <div style="margin-top:10px"><button class="btn btn--sm" type="button" data-retry>Повторить</button></div>
+      <div class="alert__body"><div class="alert__title">${translate("Расчёт не выполнен")}</div>${esc(message)}
+        <div style="margin-top:10px"><button class="btn btn--sm" type="button" data-retry>${translate("Повторить")}</button></div>
       </div>
     </div>`;
   output.querySelector("[data-retry]").addEventListener("click", () => form.requestSubmit());
 }
 
-form?.addEventListener("submit", async (e) => {
+form.addEventListener("submit", async (e) => {
+  if (e.submitter?.id === "save-submit") return;
   e.preventDefault();
+  const current = revision;
   const body = new FormData(form);
-  if (!body.get("dataset")) return showError("Выберите набор данных.");
+  clearTimeout(timer);
+  generation++;
   setBusy(true);
-  showLoading(body.get("method"));
+  const slow = ["annealing", "all"].includes(body.get("method"));
+  const done = pending(output, slow ? translate("Выполняется расчёт с имитацией отжига…") : translate("Выполняется расчёт…"));
+  const reveal = () => {
+    if (window.matchMedia("(max-width: 960px)").matches || output.getBoundingClientRect().top < 0) {
+      output.scrollIntoView({ block: "start" });
+    }
+  };
+  const revealTimer = setTimeout(reveal, 220);
   try {
     const data = await postForm(form.action, body);
+    if (current !== revision) {
+      output.innerHTML = `<div class="alert alert--info">${translate("Данные изменены. Запустите расчёт заново.")}
+        ${data.result_id ? `<a href="/results/${data.result_id}/">${translate("Открыть предыдущий результат")}</a>` : ""}</div>`;
+      return;
+    }
     (data.mode === "compare" ? renderCompare : renderSingle)(output, data);
+    if (languageNext && data.result_id) languageNext.value = "/results/" + data.result_id + "/";
+    if (matchMedia("(max-width:960px)").matches) {
+      form.hidden = true;
+      const edit = document.createElement("button");
+      edit.className = "btn";
+      edit.textContent = translate("Изменить параметры");
+      edit.onclick = () => { form.hidden = false; edit.remove(); form.scrollIntoView(); };
+      output.prepend(edit);
+    }
   } catch (err) {
-    showError(err.message);
+    if (current === revision) showError(err.message);
+    else output.replaceChildren();
   } finally {
+    clearTimeout(revealTimer);
+    done();
+    if (current === revision) reveal();
     setBusy(false);
   }
 });
 
-if (submit) submit.disabled = false;
+submit.disabled = false;

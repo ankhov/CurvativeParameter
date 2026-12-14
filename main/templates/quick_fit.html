@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static l10n %}
-{% block title %}Быстрый подбор Маргулеса{% endblock %}
+{% block title %}{% ui 'Быстрый подбор Маргулеса' %}{% endblock %}
 {% block head %}
 {% include "_public_meta.html" with title="Быстрый подбор параметров Маргулеса" description="Вставьте два столбца измерений или загрузите CSV. Сравните исходные точки с моделью Маргулеса, изучите остатки и скачайте результат." %}
 
@@ -9,78 +9,79 @@
 {% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Быстрый подбор Маргулеса</h1><p class="lead">A₁₂ и A₂₁ по одной изотерме Gᴱ методом наименьших квадратов. Данные обрабатываются на сервере без записи в историю.</p></div>
+  <div><h1>{% ui 'Быстрый подбор Маргулеса' %}</h1><p class="lead">{% ui 'A₁₂ и A₂₁ по одной изотерме Gᴱ методом наименьших квадратов. Данные обрабатываются на сервере без записи в историю.' %}</p></div>
 </div>
 <div class="fit-workspace{% if from_reference %} fit-example{% endif %}">
   <section class="card fit-input" id="fit-input">
-    <div class="card__head"><h2>Исходная изотерма</h2></div>
+    <div class="card__head"><h2>{% ui 'Исходная изотерма' %}</h2></div>
     <form method="post" action="{% url 'quick_fit' %}#fit-result" enctype="multipart/form-data" id="quick-form" novalidate>
       {% csrf_token %}{% if fit_action %}<input type="hidden" name="fit_action" value="{{ fit_action }}">{% endif %}
       <div class="card__body stack">
-        <div class="row fit-links"><a href="{% url 'quick_fit' %}?new=1">Начать с пустой формы</a><a href="{% url 'quick_fit' %}">Пример из справочника</a></div>
-        {% if form.errors %}<div class="alert alert--error" id="fit-errors" tabindex="-1" autofocus role="alert"><div>{% if form.files %}<p>Для повторной загрузки выберите файл ещё раз.</p>{% endif %}{% for field, errors in form.errors.items %}{% for error in errors %}<p>{{ error }}</p>{% endfor %}{% endfor %}</div></div>{% endif %}
-        <div class="field"><label class="label" for="fit-system">Бинарная система <span class="hint">· необязательно</span></label>
-          <input class="input" id="fit-system" name="solution" maxlength="200" placeholder="Компонент 1 + компонент 2" value="{{ form.solution.value|default_if_none:'' }}" {% if form.solution.errors %}aria-invalid="true" aria-describedby="solution-error"{% endif %}>{% if form.solution.errors %}<div id="solution-error" class="error-text">{{ form.solution.errors }}</div>{% endif %}</div>
-        <div class="field"><label class="label" for="fit-temp">Температура, K</label>
+        <div class="row fit-links"><a href="{% url 'quick_fit' %}?new=1">{% ui 'Начать с пустой формы' %}</a><a href="{% url 'quick_fit' %}">{% ui 'Пример из справочника' %}</a></div>
+        {% if form.errors %}<div class="alert alert--error" id="fit-errors" tabindex="-1" autofocus role="alert"><div>{% if form.files %}<p>{% ui 'Для повторной загрузки выберите файл ещё раз.' %}</p>{% endif %}{% for field, errors in form.errors.items %}{% for error in errors %}<p>{{ error|ui }}</p>{% endfor %}{% endfor %}</div></div>{% endif %}
+        <div class="field"><label class="label" for="fit-system">{% ui 'Бинарная система' %} <span class="hint">{% ui '· необязательно' %}</span></label>
+          <input class="input" id="fit-system" name="solution" maxlength="200" placeholder="{% ui 'Компонент 1 + компонент 2' %}" value="{{ form.solution.value|default_if_none:'' }}" {% if form.solution.errors %}aria-invalid="true" aria-describedby="solution-error"{% endif %}>{% if form.solution.errors %}<div id="solution-error" class="error-text">{{ form.solution.errors }}</div>{% endif %}</div>
+        <div class="field"><label class="label" for="fit-temp">{% ui 'Температура, K' %}</label>
           <input class="input input--mono" id="fit-temp" name="temperature" inputmode="decimal" required placeholder="298,15" value="{{ form.temperature.value|default_if_none:'' }}" {% if form.temperature.errors %}aria-invalid="true" aria-describedby="temperature-error"{% endif %}>{% if form.temperature.errors %}<div id="temperature-error" class="error-text">{{ form.temperature.errors }}</div>{% endif %}</div>
-        <div class="field"><label class="label" for="fit-points">x₂ и Gᴱ, Дж/моль</label>
+        <div class="field"><label class="label" for="fit-points">{% ui 'x₂ и Gᴱ, Дж/моль' %}</label>
           <textarea class="textarea" id="fit-points" name="points" rows="8" spellcheck="false" placeholder="x2;GE&#10;0.2;320&#10;0.5;500" {% if form.points.errors %}aria-invalid="true" aria-describedby="points-help points-error"{% else %}aria-describedby="points-help"{% endif %}>{{ form.points.value|default_if_none:'' }}</textarea>{% if form.points.errors %}<div id="points-error" class="error-text">{{ form.points.errors }}</div>{% endif %}
-          <p class="hint" id="points-help">Вставьте 2–500 строк из таблицы. x₂ — мольная доля второго компонента, от 0 до 1 без границ.</p></div>
-        <div class="field"><label class="label" for="fit-file">Или загрузите CSV</label>
+          {% include "_point_tools.html" %}
+          <p class="hint" id="points-help">{% ui 'Вставьте 2–500 строк из таблицы. x₂ — мольная доля второго компонента, от 0 до 1 без границ.' %}</p></div>
+        <div class="field"><label class="label" for="fit-file">{% ui 'Или загрузите CSV' %}</label>
           <input class="file-input" id="fit-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" {% if form.file.errors %}aria-invalid="true" aria-describedby="fit-file-help file-error"{% else %}aria-describedby="fit-file-help"{% endif %}>{% if form.file.errors %}<div id="file-error" class="error-text">{{ form.file.errors }}</div>{% endif %}
-          <span class="hint" id="fit-file-help">UTF-8, до 1 МБ. Точки из файла заменят введённые строки.</span></div>
-        <button class="btn btn--primary btn--block" type="submit">Подобрать параметры</button>
+          <span class="hint" id="fit-file-help">{% ui 'UTF-8, до 1 МБ. Точки из файла заменят введённые строки.' %}</span></div>
+        <button class="btn btn--primary btn--block" type="submit">{% ui 'Подобрать параметры' %}</button>
       </div>
     </form>
   </section>
   <section class="card fit-output" aria-labelledby="fit-heading"{% if plot %} id="fit-result"{% endif %}>
     {% if plot %}
-    <header class="fit-header"><p>{% if from_reference %}Изотерма из справочника{% else %}Результат подбора{% endif %} · {{ temperature|floatformat:"-2" }} K · Точек: {{ metrics.n }}</p>
-      <h2 id="fit-heading">{{ system|default:"Изотерма смеси" }}</h2>
-      {% if martinez %}<a href="https://doi.org/10.1021/je0000874">Martínez и др. · таблица 2</a>{% endif %}
-      <a class="fit-mobile-edit" href="#fit-input">{% if from_reference %}Редактировать точки примера{% else %}Редактировать точки{% endif %}</a>
+    <header class="fit-header">
+      <p><span role="status"><span id="fit-source">{% if from_reference %}{% ui 'Изотерма из справочника' %}{% else %}{% ui 'Результат подбора' %}{% endif %}</span><span id="fit-edited" hidden>{% ui 'Предыдущий результат' %}</span></span> · {{ temperature|floatformat:"-2" }} {% ui 'K · Точек:' %} {{ metrics.n }}</p>
+      <h2 id="fit-heading">{% if system %}{{ system }}{% else %}{% ui 'Изотерма смеси' %}{% endif %}</h2>
+      {% if martinez %}<a href="https://doi.org/10.1021/je0000874">{% ui 'Martínez и др. · таблица 2' %}</a>{% endif %}
+      <a class="fit-mobile-edit" href="#fit-input">{% if from_reference %}{% ui 'Редактировать точки примера' %}{% else %}{% ui 'Редактировать точки' %}{% endif %}</a>
     </header>
     <dl class="fit-metrics">
       <div><dt>A₁₂</dt><dd>{{ a12|floatformat:4 }}</dd></div><div><dt>A₂₁</dt><dd>{{ a21|floatformat:4 }}</dd></div>
-      <div><dt>RMSE, Дж/моль</dt><dd>{{ metrics.rmse|floatformat:2 }}</dd></div>
-      <div><dt>Средняя |ΔGᴱ|, Дж/моль</dt><dd>{{ metrics.mean_abs|floatformat:2 }}</dd></div>
+      <div><dt>{% ui 'RMSE, Дж/моль' %}</dt><dd>{{ metrics.rmse|floatformat:2 }}</dd></div>
+      <div><dt>{% ui 'Средняя |ΔGᴱ|, Дж/моль' %}</dt><dd>{{ metrics.mean_abs|floatformat:2 }}</dd></div>
     </dl>
     <div class="fit-body">
-      <p id="fit-edited" class="alert alert--info" role="status" hidden>Исходные данные изменены. Запустите подбор, чтобы обновить результат.</p>
       <div id="fit-switch" class="row fit-toolbar" hidden>
-        <div class="fit-switch" role="group" aria-label="Вид графика">
-        <button type="button" aria-pressed="true" data-plot="curve">Изотерма</button>
-        <button type="button" aria-pressed="false" data-plot="residuals">Остатки</button>
+        <div class="fit-switch" role="group" aria-label="{% ui 'Вид графика' %}">
+        <button type="button" aria-pressed="true" data-plot="curve">{% ui 'Изотерма' %}</button>
+        <button type="button" aria-pressed="false" data-plot="residuals">{% ui 'Остатки' %}</button>
         </div>
-        <button class="btn btn--sm" type="button" id="fit-png">Скачать PNG</button><button class="btn btn--sm" type="button" id="fit-reset">Сбросить масштаб</button>
+        <button class="btn" type="button" id="fit-png">{% ui 'Скачать PNG' %}</button><button class="btn" type="button" id="fit-reset">{% ui 'Сбросить масштаб' %}</button>
       </div>
-      <div data-src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" id="fit-plot" class="chart" hidden></div>
-      <p class="fit-worst">Наибольшее |ΔGᴱ| <strong>{{ worst.abs|floatformat:2 }} Дж/моль</strong> при x₂ = {{ worst.x2|floatformat:"-5" }}.</p>
-      <details class="fit-table"><summary>Таблица по точкам ({{ metrics.n }})</summary>
-        <div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="Сравнение по составам">
-          <table class="table"><thead><tr><th>x₂</th><th class="num">Исходное Gᴱ, Дж/моль</th><th class="num">Gᴱ модели, Дж/моль</th><th class="num">|ΔGᴱ|</th><th class="num">δ, %</th></tr></thead>
+      <div class="fit-chart-frame"><div data-src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" id="fit-plot" class="chart" hidden></div></div>
+      <p class="fit-worst">{% ui 'Наибольшее |ΔGᴱ|' %} <strong>{{ worst.abs|floatformat:2 }} {% ui 'Дж/моль' %}</strong> {% ui 'при x₂ =' %} {{ worst.x2|floatformat:"-5" }}.</p>
+      <details class="fit-table"><summary>{% ui 'Таблица по точкам (' %}{{ metrics.n }})</summary>
+        <div class="table-wrap table-scroll" tabindex="0" role="region" aria-label="{% ui 'Сравнение по составам' %}">
+          <table class="table"><thead><tr><th>x₂</th><th class="num">{% ui 'Исходное Gᴱ, Дж/моль' %}</th><th class="num">{% ui 'Gᴱ модели, Дж/моль' %}</th><th class="num">|ΔGᴱ|</th><th class="num">δ, %</th></tr></thead>
           <tbody>{% for r in plot.rows %}<tr><td>{{ r.x2|floatformat:"-5" }}</td><td class="num">{{ r.gexp|floatformat:"-2" }}</td><td class="num">{{ r.gmod|floatformat:2 }}</td><td class="num">{{ r.abs|floatformat:2 }}</td><td class="num">{{ r.rel|floatformat:2|default:"—" }}</td></tr>{% endfor %}</tbody></table>
-        </div><p class="hint">Энергия и абсолютные отклонения указаны в Дж/моль. При Gᴱ = 0 относительная погрешность не определена.</p>
+        </div><p class="hint">{% ui 'Энергия и абсолютные отклонения указаны в Дж/моль. При Gᴱ = 0 относительная погрешность не определена.' %}</p>
       </details>
       <form method="post" action="{% url 'quick_fit' %}" class="fit-export row">
         {% csrf_token %}{% if fit_action %}<input type="hidden" name="fit_action" value="{{ fit_action }}">{% endif %}<input type="hidden" name="temperature" value="{{ temperature|unlocalize }}"><input type="hidden" name="solution" value="{{ system }}">
         <textarea name="points" hidden>{{ points_text }}</textarea>
-        <button class="btn" name="output" value="csv">{% include "_icon.html" with name="download" %} Скачать результат CSV</button>
-        <button class="btn btn--analysis" type="submit" form="pressure-check-form" id="check-pressure">{% include "_icon.html" with name="chart" %} Проверить по измеренному давлению</button>
-        <button class="btn btn--primary" type="button" id="transfer-fit" data-url="{% if fit_action %}{% url 'quick_fit_transfer' %}?fit_action={{ fit_action|urlencode }}{% else %}{% url 'dataset_create' %}?from=quick-fit{% endif %}" aria-describedby="transfer-note" hidden>Перенести в личный набор</button>
+        <button class="btn" name="output" value="csv">{% include "_icon.html" with name="download" %} <span>{% ui 'Скачать результат CSV' %}</span></button>
+        <button class="btn btn--analysis" type="submit" form="pressure-check-form" id="check-pressure">{% include "_icon.html" with name="chart" %} {% ui 'Проверить по измеренному давлению' %}</button>
+        <button class="btn btn--primary" type="button" id="transfer-fit" data-url="{% if fit_action %}{% url 'quick_fit_transfer' %}?fit_action={{ fit_action|urlencode }}{% else %}{% url 'dataset_create' %}?from=quick-fit{% endif %}" aria-describedby="transfer-note" hidden>{% ui 'Перенести в личный набор' %}</button>
       </form>
       <form hidden id="pressure-check-form" method="post" action="{% url 'pressure_check' %}">
         {% csrf_token %}<input type="hidden" name="model" value="{{ pressure_model }}">
       </form>
-      <p id="transfer-note" class="hint" role="status" hidden>{% if not user.is_authenticated %}Войдите или зарегистрируйтесь после переноса. {% endif %}Точки останутся в этой вкладке до открытия формы. Вы сможете проверить их перед сохранением.</p>
-      <details class="fit-table"><summary>Формула и обозначения</summary>
-        <p>Gᴱ = RT · x₁x₂ · (x₁A₁₂ + x₂A₂₁), где x₁ = 1 − x₂. Оба параметра безразмерны и относятся к указанному порядку компонентов. Подбор минимизирует сумму квадратов отклонений Gᴱ по введённым точкам при одной температуре.</p></details>
+      <p id="transfer-note" class="hint" role="status" hidden>{% if not user.is_authenticated %}{% ui 'Войдите или зарегистрируйтесь после переноса.' %} {% endif %}{% ui 'Точки останутся в этой вкладке до открытия формы. Вы сможете проверить их перед сохранением.' %}</p>
+      <details class="fit-table"><summary>{% ui 'Формула и обозначения' %}</summary>
+        <p>{% ui 'Gᴱ = RT · x₁x₂ · (x₁A₁₂ + x₂A₂₁), где x₁ = 1 − x₂. Оба параметра безразмерны и относятся к указанному порядку компонентов. Подбор минимизирует сумму квадратов отклонений Gᴱ по введённым точкам при одной температуре.' %}</p></details>
     </div>
     {{ plot|json_script:"quick-plot-data" }}
     {% else %}
-    <div class="empty"><div class="empty__icon">{% include "_icon.html" with name="chart" size=40 %}</div><h2 id="fit-heading">Модель и отклонения</h2><p>Укажите температуру и экспериментальные точки, затем запустите подбор.</p></div>
+    <div class="empty"><div class="empty__icon">{% include "_icon.html" with name="chart" size=40 %}</div><h2 id="fit-heading">{% ui 'Модель и отклонения' %}</h2><p>{% ui 'Укажите температуру и экспериментальные точки, затем запустите подбор.' %}</p></div>
     {% endif %}
   </section>
 </div>
 {% endblock %}
-{% block scripts %}<script defer src="{% static 'js/quick-form.js' %}"></script>{% if plot %}<script type="module" src="{% static 'js/quick-fit.js' %}"></script>{% endif %}{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/quick-form.js' %}"></script>{% if plot %}<script type="module" src="{% static 'js/quick-fit.js' %}"></script>{% endif %}{% endblock %}

@@ -1,74 +1,92 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Новый набор данных{% endblock %}
+{% block title %}{% ui 'Новый набор данных' %}{% endblock %}
 {% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">Наборы данных</a> / Новый</nav>
-    <h1>Новый набор данных</h1>
-    <p class="lead">Одна изотерма: температура и экспериментальные точки «x<sub>2</sub>; G<sup>E</sup>». Граничные точки x<sub>2</sub> = 0 и 1 добавлять не нужно — модель учитывает их сама.</p>
+    <nav class="breadcrumbs"><a href="{% url 'dataset_list' %}">{% ui 'Наборы данных' %}</a> {% ui '/ Новый' %}</nav>
+    <h1>{% ui 'Новый набор данных' %}</h1>
+    {% if pressure %}
+    <p class="lead">{% ui 'Одна изотерма давления. Укажите компоненты в порядке 1 + 2. Доля x₂ относится ко второму компоненту.' %}</p>
+    {% else %}
+    <p class="lead">{% ui 'Одна изотерма: температура и экспериментальные точки «x' %}<sub>2</sub>; G<sup>E</sup>{% ui '». Граничные точки x' %}<sub>2</sub> {% ui '= 0 и 1 добавлять не нужно — модель учитывает их сама.' %}</p>{% endif %}
   </div>
 </div>
 
+{% if not from_quick_fit %}
+<nav class="tabs" aria-label="{% ui 'Тип набора' %}" style="margin-bottom:20px">
+  <a class="tab" href="{% url 'dataset_create' %}" {% if not pressure %}aria-current="page"{% endif %}>{% ui 'Энергия Gᴱ' %}</a>
+  <a class="tab" href="{% url 'dataset_create' %}?mode=pressure" {% if pressure %}aria-current="page"{% endif %}>{% ui 'Давление P' %}</a>
+</nav>
+{% endif %}
 <form method="post" enctype="multipart/form-data" novalidate class="grid grid--2"{% if from_quick_fit and not form.is_bound %} data-from-quick-fit{% endif %}>
   {% csrf_token %}
   <section class="card">
-    <div class="card__head"><h2>Параметры</h2></div>
+    <div class="card__head"><h2>{% ui 'Параметры' %}</h2></div>
     <div class="card__body">
-      {% if from_quick_fit %}<p class="hint" id="transfer-status" role="status">{% if form.is_bound %}Проверьте поля перед сохранением.{% endif %}</p>{% endif %}
+      {% if from_quick_fit %}<p class="hint" id="transfer-status" role="status">{% if form.is_bound %}{% ui 'Проверьте поля перед сохранением.' %}{% endif %}</p>{% endif %}
       {% if form.non_field_errors %}<div class="alert alert--error" style="margin-bottom:16px">{{ form.non_field_errors }}</div>{% endif %}
 
       <div class="field">
-        <label class="label" for="id_title">Название</label>
+        <label class="label" for="id_title">{% ui 'Название' %}</label>
         <input class="input" id="id_title" name="title" maxlength="200" required value="{{ form.title.value|default:'' }}"
-               placeholder="Хлорбутан + этанол, 278 K" {% if form.title.errors %}aria-invalid="true"{% endif %}>
-        {% for e in form.title.errors %}<span class="error-text">{{ e }}</span>{% endfor %}
+               placeholder="{% ui 'Хлорбутан + этанол, 278 K' %}" {% if form.title.errors %}aria-invalid="true"{% endif %}>
+        {% for e in form.title.errors %}<span class="error-text">{{ e|ui }}</span>{% endfor %}
       </div>
 
       <div class="input-group" style="margin-top:16px">
         <div class="field">
-          <label class="label" for="id_solution">Система</label>
-          <input class="input" id="id_solution" name="solution" maxlength="200" value="{{ form.solution.value|default:'' }}" placeholder="1-Chlorobutane(1) + Ethanol(2)">
+          <label class="label" for="id_solution">{% ui 'Система' %}</label>
+          <input class="input" id="id_solution" name="solution" maxlength="200" value="{{ form.solution.value|default:'' }}" placeholder="{% ui 'Компонент 1 + компонент 2' %}">
+          {% for e in form.solution.errors %}<span class="error-text">{{ e|ui }}</span>{% endfor %}
         </div>
         <div class="field">
-          <label class="label" for="id_temperature">Температура <span class="unit">, K</span></label>
+          <label class="label" for="id_temperature">{% ui 'Температура' %} <span class="unit">, K</span></label>
           <input class="input input--mono" id="id_temperature" name="temperature" inputmode="decimal" required
                  value="{{ form.temperature.value|default:'' }}" placeholder="278.15" {% if form.temperature.errors %}aria-invalid="true"{% endif %}>
-          {% for e in form.temperature.errors %}<span class="error-text">{{ e }}</span>{% endfor %}
+          {% for e in form.temperature.errors %}<span class="error-text">{{ e|ui }}</span>{% endfor %}
         </div>
       </div>
 
+      {% if pressure %}
+      <div class="stack" style="margin-top:16px">
+        {% include "_saturation_fields.html" with p1=form.p1.value p2=form.p2.value %}
+        {% for e in form.p1.errors %}<span class="error-text">P₁⁰ · {{ e|ui }}</span>{% endfor %}
+        {% for e in form.p2.errors %}<span class="error-text">P₂⁰ · {{ e|ui }}</span>{% endfor %}
+      </div>
+      {% endif %}
       <div class="field" style="margin-top:16px">
-        <label class="label" for="id_points">Экспериментальные точки</label>
+        <label class="label" for="id_points">{% if pressure %}{% ui 'Точки x₂ и P, кПа' %}{% else %}{% ui 'Экспериментальные точки' %}{% endif %}</label>
         <textarea class="textarea" id="id_points" name="points" spellcheck="false" {% if form.points.errors %}aria-invalid="true"{% endif %}
-                  placeholder="# x2; GE, Дж/моль&#10;0.0697; 407&#10;0.0960; 523&#10;0.1038; 554">{{ form.points.value|default:'' }}</textarea>
-        <span class="hint">Вставьте два столбца из Excel или введите по одной точке на строку. Разделитель — «;», табуляция, запятая или пробел. Можно начать с заголовка «x2;GE». Строки с «#» считаются комментариями.</span>
-        {% if form.points.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.points.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+                  placeholder="{% if pressure %}x2;P&#10;0.0697;6.041&#10;0.0960;6.083{% else %}# x2; GE, {% ui 'Дж/моль' %}&#10;0.0697; 407&#10;0.0960; 523&#10;0.1038; 554{% endif %}">{{ form.points.value|default:'' }}</textarea>
+        {% include "_point_tools.html" %}
+        <span class="hint">{% ui 'Вставьте два столбца из Excel или введите по одной точке на строку. Разделитель — «;», табуляция, запятая или пробел. Можно начать с заголовка «' %}{% if pressure %}x2;P{% else %}x2;GE{% endif %}{% ui '». Строки с «#» считаются комментариями.' %}</span>
+        {% if form.points.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.points.errors %}<li>{{ e|ui }}</li>{% endfor %}</ul></div>{% endif %}
       </div>
 
       <div class="field" style="margin-top:16px">
-        <label class="label" for="id_file">…или CSV-файл</label>
+        <label class="label" for="id_file">{% ui '…или CSV-файл' %}</label>
         <input class="file-input" type="file" id="id_file" name="file" accept=".csv,.txt,text/csv,text/plain">
-        <span class="hint">UTF-8, до 1 МБ. Если файл выбран, он заменяет текст выше.</span>
-        {% if form.file.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.file.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+        <span class="hint">{% ui 'UTF-8, до 1 МБ. Если файл выбран, он заменяет текст выше.' %}</span>
+        {% if form.file.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.file.errors %}<li>{{ e|ui }}</li>{% endfor %}</ul></div>{% endif %}
       </div>
     </div>
     <div class="card__foot row row--between">
-      <a class="btn btn--ghost" href="{% url 'dataset_list' %}">Отмена</a>
-      <button class="btn {% if not from_quick_fit %}btn--primary{% endif %}" type="submit">Сохранить набор</button>
-      {% if from_quick_fit %}<button class="btn btn--primary" name="after_save" value="compare" type="submit">Сохранить и сравнить методы</button>{% endif %}
+      <a class="btn btn--ghost" href="{% url 'dataset_list' %}">{% ui 'Отмена' %}</a>
+      <button class="btn {% if not from_quick_fit %}btn--primary{% endif %}" type="submit">{% if pressure %}{% ui 'Сохранить и перейти к расчёту' %}{% else %}{% ui 'Сохранить набор' %}{% endif %}</button>
+      {% if from_quick_fit %}<button class="btn btn--primary" name="after_save" value="compare" type="submit">{% ui 'Сохранить и сравнить методы' %}</button>{% endif %}
     </div>
   </section>
 
-  <section class="card">
-    <div class="card__head"><h2>Предпросмотр</h2><span class="small faint" id="preview-summary">нет данных</span></div>
+  <section class="card preview-panel">
+    <div class="card__head"><h2>{% ui 'Предпросмотр' %}</h2><span class="small faint" id="preview-summary">{% ui 'нет данных' %}</span></div>
     <div class="card__body">
       <div class="chart chart--sm" id="preview-chart" hidden></div>
-      <div class="empty" id="preview-empty" style="padding:40px 12px">
+      <div class="empty" id="preview-empty">
         <div class="empty__icon">{% include "_icon.html" with name="chart" size=40 %}</div>
-        <p>Вставьте точки или выберите CSV для предпросмотра.</p>
+        <p>{% ui 'Вставьте точки или выберите CSV для предпросмотра.' %}</p>
       </div>
       <div id="preview-issues" class="alert alert--info" data-min="{{ min_points }}" data-max="{{ max_points }}" aria-live="polite" hidden></div>
     </div>

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ code }} · {{ heading }}{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="{% static 'css/error.css' %}">
+{% endblock %}
+{% block content %}
+<section class="error-page" aria-labelledby="error-title">
+  <div class="error-figure">
+    <span class="visually-hidden">{% ui 'Ошибка' %} </span>{{ code }}
+    <svg viewBox="0 0 440 104" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+      <g stroke-width="1.4" opacity=".23">
+        <path d="M12 80C122 80 115 4 220 52S318 24 428 24"/>
+        <path d="M12 80C122 80 115-19 220 52S318 24 428 24"/>
+        <path d="M12 80C122 80 115-43 220 52S318 24 428 24"/>
+        <path d="M12 80C122 80 115 30 220 52S318 24 428 24"/>
+      </g>
+      <path d="M12 80C122 80 115 52 220 52S318 24 428 24" stroke-width="3"/>
+      <g class="nodes" stroke-width="2.5">
+        <circle cx="12" cy="80" r="5"/><circle cx="428" cy="24" r="5"/>
+        <circle cx="220" cy="52" r="17"/>
+      </g>
+      {% if code == 404 %}
+      <path stroke-width="3" d="m214 46 12 12m0-12-12 12"/>
+      {% elif code == 403 or code == 401 %}
+      <path stroke-width="3" d="M213 52h14"/>
+      {% elif code == 408 or code == 429 or code == 504 %}
+      <path stroke-width="3" d="M220 42v10l6 4"/>
+      {% else %}
+      <path stroke-width="3" d="M220 44v9m0 6v.2"/>
+      {% endif %}
+    </svg>
+  </div>
+  <div class="error-copy">
+    <h1 id="error-title">{{ heading }}</h1>
+    <p>{{ description }}</p>
+    <div class="error-actions">
+      {% if action %}
+        <a class="btn btn--primary" href="{% if action.0 %}{% url action.0 %}{% endif %}">{% if not action.0 %}{% include "_icon.html" with name="history" %}{% endif %}{{ action.1|ui }}</a>
+        <a class="btn" href="{% url 'home' %}">{% include "_icon.html" with name="home" %}{% ui 'На главную' %}</a>
+      {% else %}
+        <a class="btn btn--primary" href="{% url 'home' %}">{% include "_icon.html" with name="home" %}{% ui 'На главную' %}</a>
+        <a class="btn" href="{% url 'quick_fit' %}">{% include "_icon.html" with name="curve" %}{% ui 'Быстрый подбор' %}</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

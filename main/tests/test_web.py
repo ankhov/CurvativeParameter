@@ -192,6 +192,73 @@ class CalculationApiTests(TestCase):
         self.client.force_login(self.user)
         self.table = make_table(self.user)
 
+    def test_language_cookie_and_user_content(self):
+        target = reverse("reference") + "?q=ethanol"
+        changed = self.client.post(reverse("set_language"), {"language": "en", "next": target})
+        self.assertRedirects(changed, target)
+        self.assertContains(self.client.get(reverse("home")), "Margules parameters")
+        page = self.client.get(reverse("calculate"))
+        self.assertContains(page, 'lang="en"')
+        self.assertContains(page, "Compare all methods")
+        self.assertContains(page, self.table.title)
+        self.assertEqual(page.headers["Content-Language"], "en")
+        self.assertContains(self.client.get(reverse("search_index")), "Calculation history")
+        error = self.client.post(reverse("api_calculate"), {"mode": "energy", "temperature": "298,15",
+                                                           "points": "0.5;1\n0.5;2", "method": "gradient"})
+        self.assertIn("Row 2", error.json()["error"])
+        self.client.post(reverse("set_language"), {"language": "ru", "next": target})
+        self.assertContains(self.client.get(reverse("calculate")), "Сравнить все методы")
+
+    def test_liquid_home_before_and_after_login(self):
+        for action in ("Перейти к расчёту", "Начать расчёт"):
+            page = self.client.get(reverse("home"))
+            self.assertContains(page, 'class="liquid"')
+            self.assertContains(page, "js/home.js")
+            self.assertContains(page, "css/home.css")
+            self.assertContains(page, action)
+            self.assertNotContains(page, 'class="desk"')
+            self.client.logout()
+
+    def test_manual_energy_without_datasets_and_restore_from_history(self):
+        self.table.delete()
+        page = self.client.get(reverse("calculate"))
+        self.assertContains(page, "Ввести точки вручную")
+        self.assertContains(page, 'name="mode" value="energy"')
+        self.assertContains(page, 'name="points"')
+        body = dict(mode="energy", dataset="", method="gradient_step",
+                    temperature="298,15", points="x2;GE\n0,2;320\n0,5;500\n0,8;320")
+        data = self.client.post(reverse("api_calculate"), body).json()
+        self.assertAlmostEqual(data["params"]["a12"], 0.8068, places=4)
+        self.assertEqual(data["metrics"]["n"], 3)
+        self.assertFalse(Table.objects.exists())
+        result = CalculationResult.objects.get()
+        self.assertIsNone(result.table_id)
+        detail = self.client.get(reverse("result_detail", args=[result.pk]))
+        self.assertNotContains(detail, "исходный набор удалён")
+        self.assertEqual(detail.context["result_json"]["curve"], data["curve"])
+        self.assertEqual(detail.context["result_json"]["dataset"]["temperature"], 298.15)
+        url = reverse("dataset_create") + f"?mode=energy&result={result.pk}"
+        initial = self.client.get(url).context["form"].initial
+        self.assertEqual(initial["points"], "0.2;320.0\n0.5;500.0\n0.8;320.0")
+        saved = self.client.post(url, initial)
+        table = Table.objects.get()
+        self.assertRedirects(saved, f"{reverse('calculate')}?dataset={table.pk}")
+        self.assertIsNone(table.saturation)
+        self.assertEqual(table.xy(), ([0.2, 0.5, 0.8], [320, 500, 320]))
+        self.client.force_login(User.objects.create_user("second-user"))
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_manual_energy_validation_and_comparison(self):
+        body = dict(mode="energy", method="all", temperature="278.15", points=POINTS_TEXT)
+        for invalid in ({"temperature": "0"}, {"points": "0;1\n0.5;5"}, {"points": "0.2;1\n0.2;3"}):
+            response = self.client.post(reverse("api_calculate"), {**body, **invalid})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("error", response.json())
+        comparison = self.client.post(reverse("api_calculate"), body).json()
+        self.assertEqual(len(comparison["runs"]), 5)
+        self.assertFalse(CalculationResult.objects.exists())
+        self.assertEqual(Table.objects.count(), 1)
+
     def test_single_calculation_is_saved(self):
         with self.assertNumQueries(5):  # сессия, пользователь, набор, точки, сохранение
             resp = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})
@@ -231,6 +298,51 @@ class CalculationApiTests(TestCase):
         detail = self.client.get(reverse("result_detail", args=[pk]))
         self.assertIsNone(detail.context["result_json"]["converged"])
         self.assertContains(self.client.get(reverse("result_export", args=[pk])), "converged=unknown")
+
+    def test_comparison_snapshot_and_replay(self):
+        response = self.client.post(reverse("api_calculate"),
+                                    {"dataset": self.table.pk, "method": "all", "save_comparison": "1"}).json()
+        result = CalculationResult.objects.get()
+        self.assertEqual(result.pk, response["result_id"])
+        self.table.delete()
+        detail = self.client.get(reverse("result_detail", args=[result.pk]))
+        self.assertEqual(detail.context["result_json"]["runs"], response["runs"])
+        replay = self.client.get(reverse("calculate"), {"repeat": result.pk}).context["replay"]
+        self.assertEqual(replay["method"], "all")
+        self.assertEqual(len(replay["points"].splitlines()), len(response["dataset"]["x"]))
+        export = reverse("result_export", args=[result.pk])
+        self.assertEqual(self.client.get(export, {"format": "json"}).json()["runs"], response["runs"])
+        self.assertContains(self.client.get(export), "annealing")
+        from io import BytesIO
+        from xml.etree import ElementTree
+        from zipfile import ZipFile
+        with ZipFile(BytesIO(self.client.get(export, {"format": "zip"}).content)) as archive:
+            self.assertIn("results.json", archive.namelist())
+            self.assertIn("parameters.tex", archive.namelist())
+            compile(archive.read("replot.py"), "replot.py", "exec")
+            with ZipFile(BytesIO(archive.read("report.docx"))) as report:
+                for name in report.namelist():
+                    if not name.endswith(".png"):
+                        ElementTree.fromstring(report.read(name))
+                self.assertIn("Модель и эксперимент", report.read("word/document.xml").decode())
+                self.assertTrue(report.read("word/media/fit.png").startswith(b"\x89PNG"))
+        with ZipFile(BytesIO(self.client.get(export, {"format": "docx", "lang": "en"}).content)) as report:
+            document = report.read("word/document.xml").decode()
+            self.assertIn("Model and experiment", document)
+            self.assertIn("Simulated annealing", document)
+            self.assertEqual(document.count("<w:tbl>"), 2)
+        history = self.client.get(reverse("result_list"), {"kind": "energy", "method": "all", "q": "хлорбутан"})
+        self.assertContains(history, result.title)
+        self.assertNotContains(self.client.get(reverse("result_list"), {"kind": "pressure"}), result.title)
+
+    def test_dataset_preview_copy_and_isolation(self):
+        preview = reverse("dataset_preview", args=[self.table.pk])
+        self.assertEqual(self.client.get(preview).json()["x"], self.table.xy()[0])
+        copy = reverse("dataset_create") + f"?copy={self.table.pk}"
+        self.assertContains(self.client.get(copy), "Копия")
+        self.client.force_login(User.objects.create_user("another_viewer"))
+        for url in (preview, copy):
+            self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_compare_runs_all_methods_without_saving(self):
         data = self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "all"}).json()
@@ -302,6 +414,58 @@ class ReferenceTests(TestCase):
                 self.assertEqual(curve.count("<circle "), len(response.context["rows"]))
                 self.assertNotContains(response, 'id="trend-chart"')
         self.assertEqual(self.client.get(url, {"section": "pressure", "substance": "missing"}).status_code, 404)
+
+    def test_pressure_methods_history_and_export(self):
+        self.client.force_login(User.objects.create_user("pressure-history"))
+        xs = [0.1, 0.25, 0.45, 0.6, 0.75, 0.9]
+        values = thermo.mixture_pressure(1.4, 0.7, xs, 5, 2)
+        body = dict(mode="pressure", temperature="300", p1="5", p2="2",
+                    points="\n".join(f"{x};{p}" for x, p in zip(xs, values)))
+        url = reverse("api_calculate")
+        comparison = self.client.post(url, dict(body, method="all")).json()
+        self.assertEqual(len(comparison["runs"]), 5)
+        self.assertFalse(CalculationResult.objects.exists())
+        for run in comparison["runs"]:
+            self.assertEqual(run["curve"]["y"][0], 5)
+            self.assertEqual(run["curve"]["y"][-1], 2)
+            self.assertEqual(len(run["rows"]), len(xs))
+            if run["method"].startswith("gradient"):
+                self.assertTrue(run["converged"])
+                self.assertAlmostEqual(run["params"]["a12"], 1.4, places=5)
+                self.assertAlmostEqual(run["params"]["a21"], 0.7, places=5)
+        data = self.client.post(url, dict(body, method="gradient_step")).json()
+        pk = data["result_id"]
+        detail = self.client.get(reverse("result_detail", args=[pk]))
+        self.assertNotContains(detail, "исходный набор удалён")
+        self.assertEqual(detail.context["result_json"]["curve"], data["curve"])
+        export = self.client.get(reverse("result_export", args=[pk]))
+        self.assertContains(export, "P_exp_kPa")
+        self.assertNotContains(export, "GE_exp")
+        invalid = dict(body, method="gradient", points="0;5\n1;2")
+        self.assertEqual(self.client.post(url, invalid).status_code, 400)
+        self.assertEqual(CalculationResult.objects.count(), 1)
+
+    def test_pressure_fit_and_fixed_parameters(self):
+        self.client.force_login(User.objects.create_user("pressure-fit"))
+        page = self.client.get(reverse("calculate"), {"mode": "pressure"})
+        self.assertContains(page, 'name="points"')
+        self.assertContains(page, 'name="mode" value="pressure"')
+        url = reverse("api_crosscheck")
+        base = dict(temperature="278,15", p1="4.981", p2="2.237")
+        points = "x2;P\n0.2;4.4322\n0.8;2.7858"
+        fit = self.client.post(url, {**base, "mode": "pressure", "points": points}).json()
+        self.assertLess(fit["rmse"], 1e-5)
+        invalid = dict(base, mode="pressure", points="0;5\n0.5;3\n1;2")
+        self.assertEqual(self.client.post(url, invalid).status_code, 400)
+        params = dict(base, mode="parameters", a12="-0,123456789", a21="2")
+        page = self.client.get(reverse("crosscheck"), params)
+        self.assertContains(page, 'value="-0,123456789"')
+        self.assertNotContains(page, 'name="points"')
+        result = self.client.post(url, params).json()
+        self.assertEqual(result["params"], [-0.123456789, 2])
+        self.assertAlmostEqual(result["pressure"][100], thermo.mixture_pressure(-0.123456789, 2, 0.5, 4.981, 2.237))
+        self.assertNotIn("rmse", result)
+        self.assertEqual(self.client.post(url, dict(params, a12="nan")).status_code, 400)
 
     def test_crosscheck_both_directions(self):
         self.client.force_login(User.objects.create_user("crosscheck"))

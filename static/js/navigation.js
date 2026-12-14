@@ -1,3 +1,4 @@
+import { translate } from "./locale.js";
 const bar = document.querySelector('.topbar');
 const menu = bar.querySelector('.nav-toggle');
 const profile = bar.querySelector('.profile');
@@ -84,7 +85,7 @@ function render() {
   if (!terms.length) {
     const recent = recentPaths().slice(1).map(path => items.find(item => item.url === path))
       .filter(Boolean).slice(0,3);
-    filtered = [...recent.map(item => ({...item,group:'Недавно открытые'})),
+    filtered = [...recent.map(item => ({...item,group:translate("Недавно открытые")})),
       ...filtered.filter(item => !recent.includes(item))];
   }
   matches.replaceChildren();
@@ -107,8 +108,8 @@ function render() {
     row.onclick = ()=>activate(item);
     matches.append(row);
   });
-  status.textContent = filtered.length ? 'Найдено · '+filtered.length : 'Ничего не найдено';
-  if (!filtered.length) matches.textContent = 'Попробуйте другое название или часть слова.';
+  status.textContent = filtered.length ? `${translate("Найдено ·")} `+filtered.length : translate("Ничего не найдено");
+  if (!filtered.length) matches.textContent = translate("Попробуйте другое название или часть слова.");
   select(0,false);
 }
 function activate(item) {
@@ -122,17 +123,17 @@ search.onclick = async()=>{
   input.value = '';
   palette.showModal();
   input.focus();
-  status.textContent = 'Загрузка…';
+  status.textContent = translate("Загрузка…");
   request = new AbortController();
   try {
     const response = await fetch(palette.dataset.index,{signal:request.signal});
     if (!response.ok) throw new Error();
     const data = await response.json();
-    items = [...data.items,{group:'Действия',icon:'sun',title:'Сменить тему',keywords:'светлая тёмная'}];
+    items = [...data.items,{group:translate("Действия"),icon:'sun',title:translate("Сменить тему"),keywords:translate("светлая тёмная")}];
     for (const item of items) item.key = normalize(item.title+' '+item.keywords);
     render();
   } catch (error) {
-    if (error.name!=='AbortError') status.textContent = 'Не удалось загрузить поиск';
+    if (error.name!=='AbortError') status.textContent = translate("Не удалось загрузить поиск");
   }
 };
 input.addEventListener('input',()=>{ if (items.length) render(); });

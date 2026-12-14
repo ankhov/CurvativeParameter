@@ -1,3 +1,4 @@
+import { translate } from "./locale.js";
 const form = document.getElementById("source-system").form;
 const fields = form.elements;
 const source = JSON.parse(document.getElementById("saturation-data").textContent);
@@ -24,11 +25,11 @@ document.querySelector("#use-source").addEventListener("click", () => {
   const pair = source[temperature];
   const index = document.querySelector("#source-system").value;
   if (!index) {
-    notice.textContent = "Выберите систему в порядке компонентов вашей изотермы.";
+    notice.textContent = translate("Выберите систему в порядке компонентов вашей изотермы.");
     return;
   }
   if (!pair) {
-    notice.textContent = "В таблице есть температуры от 278,15 до 323,15 K с шагом 5 K. Для другой температуры введите давления вручную.";
+    notice.textContent = translate("В таблице есть температуры от 278,15 до 323,15 K с шагом 5 K. Для другой температуры введите давления вручную.");
     return;
   }
   form.dispatchEvent(new Event("input", { bubbles: true }));
@@ -36,5 +37,5 @@ document.querySelector("#use-source").addEventListener("click", () => {
   fields.p2.value = pair[index];
   sourcedFields.add(fields.p1);
   sourcedFields.add(fields.p2);
-  notice.textContent = `Подставлены давления при ${temperature.toLocaleString("ru-RU")} K.`;
+  notice.textContent = `${translate("Подставлены давления при")} ${temperature.toLocaleString(document.documentElement.lang)} K.`;
 });

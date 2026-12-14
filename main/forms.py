@@ -4,6 +4,9 @@ import re
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
+from django.utils.translation import get_language
+
+from .templatetags.interface import ui
 
 MIN_POINTS = 2
 MAX_POINTS = 500
@@ -33,46 +36,59 @@ def parse_points(text, *, pressure=False):
         else:
             parts = line.split()
         if len(parts) != 2 or not all(parts):
-            errors.append(f"Строка {lineno}: нужны ровно два заполненных столбца.")
+            errors.append(f"Row {lineno}: fill in exactly two columns." if get_language() == "en" else f"Строка {lineno}: нужны ровно два заполненных столбца.")
             continue
         try:
             x, g = (float(p) for p in parts)
         except ValueError:
-            errors.append(f"Строка {lineno}: ожидаются два числа, получено «{line[:60]}»")
+            errors.append(f"Row {lineno}: expected two numbers, got “{line[:60]}”" if get_language() == "en" else f"Строка {lineno}: ожидаются два числа, получено «{line[:60]}»")
             continue
         if not (math.isfinite(x) and math.isfinite(g)):
-            errors.append(f"Строка {lineno}: значения должны быть конечными числами")
+            errors.append(f"Row {lineno}: values must be finite numbers." if get_language() == "en" else f"Строка {lineno}: значения должны быть конечными числами")
         elif pressure and (not 0 <= x <= 1 or g <= 0):
-            errors.append(f"Строка {lineno}: нужен состав от 0 до 1 и положительное давление в кПа.")
+            errors.append(f"Row {lineno}: composition must be between 0 and 1 and pressure must be positive in kPa." if get_language() == "en" else f"Строка {lineno}: нужен состав от 0 до 1 и положительное давление в кПа.")
         elif not pressure and not 0 < x < 1:
-            errors.append(f"Строка {lineno}: x2 = {x} вне интервала (0; 1)")
+            errors.append(f"Row {lineno}: x2 = {x} outside (0, 1)" if get_language() == "en" else f"Строка {lineno}: x2 = {x} вне интервала (0; 1)")
         elif not pressure and x in seen:
-            errors.append(f"Строка {lineno}: значения x2 повторяются.")
+            errors.append(f"Row {lineno}: duplicate x2." if get_language() == "en" else f"Строка {lineno}: значения x2 повторяются.")
         else:
             seen.add(x)
             points.append((x, g))
     if errors:
         raise forms.ValidationError(errors[:10])
     if pressure and not points:
-        raise forms.ValidationError("Введите хотя бы одно измерение давления.")
+        raise forms.ValidationError(ui("Введите хотя бы одно измерение давления."))
     if not pressure and len(points) < MIN_POINTS:
-        raise forms.ValidationError("Нужно минимум две экспериментальные точки.")
+        raise forms.ValidationError(ui("Нужно минимум две экспериментальные точки."))
     if len(points) > MAX_POINTS:
-        raise forms.ValidationError(f"Слишком много точек (максимум {MAX_POINTS}).")
+        raise forms.ValidationError(f"Too many points (maximum {MAX_POINTS})." if get_language() == "en" else f"Слишком много точек (максимум {MAX_POINTS}).")
     return sorted(points)
 
 
+def validate_pressure_fit(x):
+    if len({v for v in x if 0 < v < 1}) < 2:
+        raise forms.ValidationError(ui("Нужны хотя бы два разных состава с 0 < x₂ < 1."))
+
+
+class DecimalInput(forms.FloatField):
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.replace(",", ".")
+        return super().to_python(value)
+
+
 class IsothermForm(forms.Form):
+    pressure = False
     solution = forms.CharField(label="Система", max_length=200, required=False,
                                help_text="Например: 1-Chlorobutane(1) + Ethanol(2)")
-    temperature = forms.FloatField(label="Температура, K", min_value=0.01, max_value=2000, localize=True)
+    temperature = DecimalInput(label="Температура, K", min_value=0.01, max_value=2000, localize=True)
     points = forms.CharField(label="Экспериментальные точки", required=False, widget=forms.Textarea)
     file = forms.FileField(label="или CSV-файл", required=False)
 
     def clean_file(self):
         f = self.cleaned_data.get("file")
         if f and f.size > 1024 * 1024:
-            raise forms.ValidationError("Файл больше 1 МБ.")
+            raise forms.ValidationError(ui("Файл больше 1 МБ."))
         return f
 
     def clean(self):
@@ -85,22 +101,24 @@ class IsothermForm(forms.Form):
                 self.data = self.data.copy()
                 self.data["points"] = text
             except UnicodeDecodeError:
-                self.add_error("file", "Файл должен быть в кодировке UTF-8.")
+                self.add_error("file", ui("Файл должен быть в кодировке UTF-8."))
                 return data
         if not text.strip():
-            self.add_error("points", "Вставьте точки или загрузите файл.")
+            self.add_error("points", ui("Вставьте точки или загрузите файл."))
             return data
         try:
-            data["parsed_points"] = parse_points(text)
+            data["parsed_points"] = parse_points(text, pressure=self.pressure)
+            if self.pressure:
+                validate_pressure_fit(x for x, _ in data["parsed_points"])
         except forms.ValidationError as e:
             self.add_error("file" if f else "points", e)
         return data
 
 
 class PressureCheckForm(forms.Form):
-    p1 = forms.FloatField(label="Давление насыщенного пара компонента 1, кПа", localize=True)
-    p2 = forms.FloatField(label="Давление насыщенного пара компонента 2, кПа", localize=True)
-    uncertainty = forms.FloatField(label="Неопределённость давления ±, кПа (общая для серии)",
+    p1 = DecimalInput(label="Давление насыщенного пара компонента 1, кПа", localize=True)
+    p2 = DecimalInput(label="Давление насыщенного пара компонента 2, кПа", localize=True)
+    uncertainty = DecimalInput(label="Неопределённость давления ±, кПа (общая для серии)",
                                    localize=True, required=False, min_value=0)
     points = forms.CharField(label="Независимые измерения x₂ и P, кПа", widget=forms.Textarea(attrs={"rows": 5}),
                              help_text="Вставьте два столбца через табуляцию или точку с запятой. Заголовок x2;P необязателен.")
@@ -118,7 +136,7 @@ class PressureCheckForm(forms.Form):
         data = super().clean()
         for field in ("p1", "p2"):
             if field in data and data[field] <= 0:
-                self.add_error(field, "Введите положительное давление.")
+                self.add_error(field, ui("Введите положительное давление."))
         return data
 
 
@@ -126,9 +144,22 @@ class DatasetForm(IsothermForm):
     title = forms.CharField(label="Название", max_length=200)
 
 
+class PressureDatasetForm(DatasetForm):
+    pressure = True
+    p1 = DecimalInput(label="P₁⁰, кПа", localize=True)
+    p2 = DecimalInput(label="P₂⁰, кПа", localize=True)
+
+    def clean(self):
+        data = super().clean()
+        for key in ("p1", "p2"):
+            if key in data and data[key] <= 0:
+                self.add_error(key, ui("Давление насыщения должно быть положительным."))
+        return data
+
+
 class EvaluateForm(forms.Form):
-    a12 = forms.FloatField(min_value=-50, max_value=50)
-    a21 = forms.FloatField(min_value=-50, max_value=50)
+    a12 = DecimalInput(min_value=-50, max_value=50)
+    a21 = DecimalInput(min_value=-50, max_value=50)
 
 
 class RegisterForm(UserCreationForm):

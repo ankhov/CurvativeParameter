@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Вход{% endblock %}
+{% block title %}{% ui 'Вход' %}{% endblock %}
 
 {% block content %}
 <div class="auth">
   <section class="card">
     <div class="card__body">
-      <h1>Вход</h1>
-      <p class="muted small" style="margin-bottom:22px">Расчёты и наборы данных привязаны к аккаунту.</p>
+      <h1>{% ui 'Вход' %}</h1>
+      <p class="muted small" style="margin-bottom:22px">{% ui 'Расчёты и наборы данных привязаны к аккаунту.' %}</p>
       <form method="post" novalidate>
         {% include "auth/_form.html" %}
         <input type="hidden" name="next" value="{{ next }}">
-        <button class="btn btn--primary btn--block" type="submit" style="margin-top:22px">Войти</button>
+        <button class="btn btn--primary btn--block" type="submit" style="margin-top:22px">{% ui 'Войти' %}</button>
       </form>
     </div>
-    <div class="card__foot small muted">Нет аккаунта? <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Зарегистрироваться</a></div>
+    <div class="card__foot small muted">{% ui 'Нет аккаунта?' %} <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">{% ui 'Зарегистрироваться' %}</a></div>
   </section>
 </div>
 {% endblock %}

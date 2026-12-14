@@ -1,12 +1,13 @@
-import { draw, referenceChart } from "./charts.js?v=6";
+import { translate } from "./locale.js";
+import { draw, referenceChart } from "./charts.js?v=9";
 const pressure = document.getElementById("saturation-chart");
-if (pressure && window.Plotly) {
+if (pressure) {
   const rows = JSON.parse(document.getElementById("pressure-data").textContent);
   draw(pressure, () => ({
     data: [{ type: "scatter", mode: "lines+markers", x: rows.map(r => r[0]), y: rows.map(r => r[1]),
       line: { color: getComputedStyle(pressure).getPropertyValue("--accent").trim() },
-      hovertemplate: "%{x:.2f} K · %{y:.3f} кПа<extra></extra>" }],
-    layout: { xaxis: { title: "Температура, K" }, yaxis: { title: "Давление насыщения, кПа", automargin: true } },
+      hovertemplate: `${translate("%{x:.2f} K · %{y:.3f} кПа")}<extra></extra>` }],
+    layout: { xaxis: { title: translate("Температура, K") }, yaxis: { title: translate("Давление насыщения, кПа"), automargin: true } },
   }));
 }
 const model = document.getElementById("energy-model");
@@ -15,7 +16,7 @@ if (model) {
   const compare = document.getElementById("compare-temperature");
   const summary = document.getElementById("isotherm-summary");
   const isotherms = JSON.parse(document.getElementById("isotherms").textContent);
-  const number = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 4});
+  const number = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits: 4});
   function showIsotherm(updateAddress = false) {
     const primary = isotherms[temperatures.value];
     if (compare) {
@@ -36,14 +37,14 @@ if (model) {
       });
     }
     series.forEach(s => addRow([s.temperature, s.a12, s.a21, s.rows.length]));
-    if (other) addRow(["Вторая − основная", other.a12 - primary.a12, other.a21 - primary.a21, "—"], true);
+    if (other) addRow([translate("Вторая − основная"), other.a12 - primary.a12, other.a21 - primary.a21, "—"], true);
     summary.hidden = false;
     const fit = document.getElementById("reference-fit");
     const fitUrl = temperatures.selectedOptions[0].dataset.fitUrl;
     fit.hidden = !fitUrl;
     if (fitUrl) fit.href = fitUrl;
     else fit.removeAttribute("href");
-    if (window.Plotly) referenceChart(model, series);
+    referenceChart(model, series);
     if (updateAddress) {
       const params = new URLSearchParams({ t: primary.temperature });
       if (other) params.set("compare", other.temperature);

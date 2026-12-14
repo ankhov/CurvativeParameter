@@ -221,6 +221,70 @@ METHODS = {
 }
 
 
+class PressureObjective:
+    """Средний квадрат ошибки давления, кПа². Логарифмы γ линейны по A."""
+    def __init__(self, x, pressure, p1, p2):
+        x = np.asarray(x, dtype=float)
+        self.g = np.asarray(pressure, dtype=float)
+        self.weights = np.array([(1 - x) * p1, x * p2])
+        self.da = np.array(log_activity_coefficients(1, 0, x))
+        self.db = np.array(log_activity_coefficients(0, 1, x))
+
+    def parts(self, a, b):
+        return self.weights * np.exp(a * self.da + b * self.db)
+
+    def __call__(self, a, b):
+        residual = self.parts(a, b).sum(axis=0) - self.g
+        return float(residual @ residual) / self.g.size
+
+    def derivatives(self, a, b):
+        parts = self.parts(a, b)
+        residual = parts.sum(axis=0) - self.g
+        jac = np.array([(parts * d).sum(axis=0) for d in (self.da, self.db)])
+        return 2 * (jac @ residual) / self.g.size, 2 * (jac @ jac.T) / self.g.size
+
+
+def pressure_gradient(f, adaptive, max_iter):
+    """Локальный шаг по матрице Гаусса — Ньютона с проверкой убывания F."""
+    p = np.ones(2)
+    history = [f(*p)]
+    for it in range(max_iter):
+        grad, curvature = f.derivatives(*p)
+        norm = np.linalg.norm(grad)
+        if it == 0:
+            tolerance = norm * 1e-8
+            alpha = 1 / max(np.linalg.eigvalsh(curvature)[-1], np.finfo(float).tiny)
+        if norm <= tolerance:
+            return OptResult(*p, it, history=history)
+        trial = p - alpha * grad
+        value = f(*trial)
+        if value < history[-1]:
+            p = trial
+            if adaptive:
+                alpha *= 1.05
+        else:
+            if np.array_equal(p, trial):
+                break
+            alpha *= 0.5
+        history.append(min(history[-1], value))
+    return OptResult(*p, len(history) - 1, history=history, converged=False)
+
+
+def optimize_pressure(method, x, pressure, p1, p2):
+    f = PressureObjective(x, pressure, p1, p2)
+    started = time.perf_counter()
+    with np.errstate(over="ignore", invalid="ignore"):
+        if method in ("gradient", "gradient_step"):
+            result = pressure_gradient(f, method == "gradient_step", max_iter=10000)
+        elif method == "annealing":
+            result = annealing(f)
+        else:
+            result = METHODS[method][1](f, max_iter=10000)
+    result.exec_time = time.perf_counter() - started
+    result.history = _thin(result.history)
+    return result
+
+
 def optimize(method, x, g, temperature, **kwargs):
     if method not in METHODS:
         raise ValueError(f"Неизвестный метод: {method}")
@@ -232,7 +296,7 @@ def optimize(method, x, g, temperature, **kwargs):
     return result
 
 
-def evaluate(a12, a21, x, g, temperature):
+def evaluate(a12, a21, x, g, temperature, *, saturation=None):
     """Таблица сравнения и погрешности по ур. (11)–(14).
 
     Граничные точки x = 0 и x = 1 (G^E = 0 по построению модели) добавляются в таблицу
@@ -240,28 +304,33 @@ def evaluate(a12, a21, x, g, temperature):
     а относительная погрешность в них 0/0."""
     x = np.asarray(x, dtype=float)
     g = np.asarray(g, dtype=float)
-    gmod = ge_model(a12, a21, x, temperature)
+    gmod = (mixture_pressure(a12, a21, x, *saturation) if saturation
+            else ge_model(a12, a21, x, temperature))
     abs_err = np.abs(gmod - g)
     nonzero = g != 0
     rel_err = np.full_like(g, np.nan)
     rel_err[nonzero] = abs_err[nonzero] / np.abs(g[nonzero]) * 100.0
 
-    rows = [{"x2": 0.0, "gexp": 0.0, "gmod": 0.0, "abs": None, "rel": None, "boundary": True}]
+    rows = []
+    if not saturation:
+        rows.append({"x2": 0.0, "gexp": 0.0, "gmod": 0.0, "abs": None, "rel": None, "boundary": True})
     rows += [
         {"x2": float(xi), "gexp": float(gi), "gmod": float(mi), "abs": float(ai),
          "rel": None if math.isnan(ri) else float(ri), "boundary": False}
         for xi, gi, mi, ai, ri in zip(x, g, gmod, abs_err, rel_err)
     ]
-    rows.append({"x2": 1.0, "gexp": 0.0, "gmod": 0.0, "abs": None, "rel": None, "boundary": True})
-
+    minimum_rmse = None
     valid_rel = rel_err[nonzero]
-    try:
-        optimum = least_squares(x, g, temperature)
-    except ValueError:
-        minimum_rmse = None
-    else:
-        residual = ge_model(*optimum, x, temperature) - g
-        minimum_rmse = float(np.sqrt(np.mean(residual ** 2)))
+    if not saturation:
+        rows.append({"x2": 1.0, "gexp": 0.0, "gmod": 0.0, "abs": None, "rel": None, "boundary": True})
+
+        try:
+            optimum = least_squares(x, g, temperature)
+        except ValueError:
+            minimum_rmse = None
+        else:
+            residual = ge_model(*optimum, x, temperature) - g
+            minimum_rmse = float(np.sqrt(np.mean(residual ** 2)))
 
     metrics = {
         "minimum_rmse": minimum_rmse,
@@ -274,9 +343,11 @@ def evaluate(a12, a21, x, g, temperature):
     return rows, metrics
 
 
-def model_curve(a12, a21, temperature, points=201):
+def model_curve(a12, a21, temperature, points=201, *, saturation=None):
     xs = np.linspace(0.0, 1.0, points)
-    return {"x": xs.round(5).tolist(), "y": ge_model(a12, a21, xs, temperature).round(4).tolist()}
+    if saturation:
+        return {"x": xs.tolist(), "y": mixture_pressure(a12, a21, xs, *saturation).tolist()}
+    return {"x": xs.round(5).tolist(), "y": ge_model(a12, a21, xs, temperature).tolist()}
 
 
 def least_squares(x, g, temperature):
