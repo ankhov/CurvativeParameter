@@ -262,8 +262,15 @@ def compare_isotherms(request, pk):
                 series.append({"temperature": table.temperature, "x": x, "ge": ge, "grid": grid.tolist(),
                                "curve": curve.tolist(), "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)})
             else:
-                context.update(series=series, lower=max(s["xmin"] for s in series),
-                               upper=min(s["xmax"] for s in series))
+                lower = max(s["xmin"] for s in series)
+                upper = min(s["xmax"] for s in series)
+                context.update(series=series, lower=lower, upper=upper)
+                if lower <= upper:
+                    compositions = np.linspace(lower, upper, 5 if lower < upper else 1)
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        enthalpy = thermo.interval_enthalpy(*series, compositions)
+                    if np.isfinite(enthalpy).all():
+                        context["enthalpy_rows"] = list(zip(compositions, enthalpy))
     return render(request, "datasets/compare.html", context)
 
 
@@ -462,11 +469,56 @@ def pressure_check(request):
         except (FloatingPointError, OverflowError):
             form.add_error(None, "Прогноз выходит за численный диапазон. Проверьте параметры и давления.")
         else:
-            context.update(rmse=rmse, rows=list(zip(x, measured, predicted, residual)),
+            largest = int(np.argmax(np.abs(residual)))
+            uncertainty = data["uncertainty"]
+            context.update(rmse=rmse, worst_x=x[largest], worst_delta=residual[largest],
+                           within=int(np.count_nonzero(np.abs(residual) <= uncertainty)) if uncertainty is not None else None,
+                           rows=list(zip(x, measured, predicted, residual)),
                            plot={"grid": grid.tolist(), "curve": curve.tolist(), "x": x.tolist(),
-                                 "p": measured.tolist(), "u": data["uncertainty"],
+                                 "p": measured.tolist(), "residual": residual.tolist(), "u": data["uncertainty"],
                                  "xmin": model["xmin"], "xmax": model["xmax"]})
     return render(request, "pressure_check.html", context)
+
+
+@never_cache
+@require_http_methods(["GET"])
+def search_index(request):
+    """Only fetch searchable metadata when the command palette opens."""
+    items = []
+
+    def add(group, icon, title, route, *, pk=None, keywords="", **query):
+        url = reverse(route, args=[pk] if pk else None)
+        if query:
+            url += "?" + urlencode(query)
+        items.append(dict(group=group, icon=icon, title=title, url=url, keywords=keywords))
+
+    add("Разделы", "curve", "Быстрый подбор", "quick_fit", new=1, keywords="csv изотерма")
+    add("Разделы", "library", "Справочник смесей", "reference")
+    add("Разделы", "pressure", "Давления чистых веществ", "reference", section="pressure")
+    if request.user.is_authenticated:
+        add("Разделы", "formula", "Расчёт и сравнение методов", "calculate", keywords="параметры оптимизация")
+        add("Разделы", "curve", "Пересчёт энергии и давления", "crosscheck")
+        add("Разделы", "data", "Наборы данных", "dataset_list")
+        add("Разделы", "plus", "Создать набор", "dataset_create", keywords="загрузить добавить")
+        add("Разделы", "history", "История расчётов", "result_list")
+        add("Разделы", "profile", "Мои данные", "account_data", keywords="профиль аккаунт")
+        tables = Table.objects.filter(owner=request.user).values_list("pk", "title", "solution", "temperature")
+        for pk, title, solution, temp in tables:
+            add("Мои наборы", "data", f"{title or solution} · {temp:g} K", "dataset_detail",
+                pk=pk, keywords=solution)
+        results = CalculationResult.objects.filter(user=request.user).values_list("pk", "title", "algorithm")
+        for pk, title, algorithm in results:
+            add("Мои расчёты", "history", f"{title} · {algorithm}", "result_detail", pk=pk)
+    else:
+        add("Разделы", "formula", "Открыть пример", "quick_fit")
+        add("Разделы", "profile", "Войти", "login")
+    for system in ReferenceEntry.objects.order_by("system").values_list("system", flat=True).distinct():
+        aliases = " ".join(ru for ru, en in COMPONENT_NAMES.items() if en in system.casefold())
+        add("Смеси", "mixture", system, "reference", system=system, keywords=aliases)
+    for key, (name, _) in SUBSTANCES.items():
+        add("Давления насыщения", "pressure", name, "reference", section="pressure",
+            substance=key, keywords=key)
+    return JsonResponse({"items": items})
 
 
 def reference(request):

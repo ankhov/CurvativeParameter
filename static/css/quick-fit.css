@@ -3,9 +3,9 @@
 .fit-input .stack { --gap: 1rem; }
 .fit-links { font-size: .9rem; justify-content: space-between; }
 .fit-input textarea { min-height: 10rem; }
-.fit-header { padding: 1.25rem clamp(1rem,3vw,2rem); color: #f4f8f2; background: #183d34; }
+.fit-header { padding: 1.25rem clamp(1rem,3vw,2rem); color: var(--text); background: var(--surface); border-bottom: 1px solid var(--border); }
 .fit-header h2 { font-size: clamp(1.35rem,2.6vw,2.1rem); line-height: 1.2; overflow-wrap: anywhere; margin: .35rem 0; }
-.fit-header p, .fit-header a { color: #d6e8d8; font-size: .9rem; }
+.fit-header p, .fit-header a { color: var(--text-2); font-size: .9rem; }
 .fit-header a { text-decoration: underline; text-underline-offset: .2em; }
 .fit-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0; background: var(--surface-2); }
 .fit-metrics div { padding: .9rem 1rem; border-bottom: 1px solid var(--border); }

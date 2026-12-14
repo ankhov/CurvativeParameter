@@ -6,6 +6,7 @@ from . import views
 from .forms import LoginForm
 
 urlpatterns = [
+    path("api/search/", views.search_index, name="search_index"),
     path("sitemap.xml", TemplateView.as_view(template_name="sitemap.xml", content_type="application/xml"), name="sitemap"),
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain"), name="robots"),
     path("quick-fit/", views.quick_fit, name="quick_fit"),

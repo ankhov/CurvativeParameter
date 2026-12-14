@@ -1,4 +1,4 @@
-import { draw, methodColor } from "./charts.js";
+import { draw, methodColor } from "./charts.js?v=6";
 
 const form = document.querySelector("#compare-form");
 const result = document.querySelector("#comparison-result");
@@ -15,7 +15,7 @@ if (chart && window.Plotly) {
   chart.hidden = false;
   draw(chart, () => {
     const traces = series.flatMap((s, i) => {
-      const color = methodColor(i ? "gradient" : "gauss");
+      const color = methodColor(i ? "gauss_step" : "gauss");
       const temp = s.temperature.toLocaleString("ru-RU") + " K";
       return [
         { x: s.grid, y: s.curve, mode: "lines", name: temp + " · модель", line: {color, dash: i ? "dash" : "solid"} },
@@ -27,7 +27,7 @@ if (chart && window.Plotly) {
     return { data: traces, layout: {
       xaxis: { title: "x₂", range: [0, 1] }, yaxis: { title: "Gᴱ, Дж/моль", automargin: true },
       shapes: lower < upper ? [{ type: "rect", x0: lower, x1: upper, yref: "paper", y0: 0, y1: 1,
-        fillcolor: "rgba(90,145,130,0.14)", line: {width: 0}, layer: "below" }] : [],
+        fillcolor: "rgba(128,128,128,0.14)", line: {width: 0}, layer: "below" }] : [],
     }};
   });
 }

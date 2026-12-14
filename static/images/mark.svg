@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Curvative Parameter</title>
+  <path fill="#111111" d="M84 19 C75 9 63 4 50 4 C24 4 4 24 4 50 C4 76 24 96 50 96 C65 96 78 89 87 79 L74 67 C68 74 60 78 50 78 C42 78 35 75 30 70 C51 70 53 54 68 54 V38 C42 38 46 55 22.4 55 C19 37 32 22 50 22 C59 22 66 26 72 32 Z"/>
+  <circle fill="#111111" cx="87" cy="46" r="11"/>
+</svg>

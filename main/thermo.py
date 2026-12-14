@@ -288,6 +288,15 @@ def least_squares(x, g, temperature):
     return float(sol[0]), float(sol[1])
 
 
+def interval_enthalpy(first, second, x):
+    """Секущая Gᴱ/T по 1/T при постоянных давлении и составе, Дж/моль."""
+    t1, t2 = first["temperature"], second["temperature"]
+    # Разности параметров сохраняют точность при близких температурах.
+    a12 = (second["a12"] - first["a12"]) * t1 / (t1 - t2)
+    a21 = (second["a21"] - first["a21"]) * t1 / (t1 - t2)
+    return ge_model(a12, a21, x, t2)
+
+
 def linear_trend(t, y):
     """Линейная аппроксимация y(T) для справочника: наклон, свободный член, R²."""
     t = np.asarray(t, dtype=float)

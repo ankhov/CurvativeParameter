@@ -1,6 +1,6 @@
 // Предпросмотр точек при вводе. Только для наглядности: окончательная проверка — на сервере.
-import { pointsChart } from "./charts.js";
-import { esc, fmt } from "./result-view.js";
+import { pointsChart } from "./charts.js?v=6";
+import { esc, fmt } from "./result-view.js?v=6";
 
 const textarea = document.getElementById("id_points");
 const fileInput = document.getElementById("id_file");

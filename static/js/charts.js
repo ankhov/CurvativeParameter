@@ -84,11 +84,16 @@ function boundaryTrace() {
   };
 }
 
-function curveTrace(curve, name, color, width = 2.4) {
+const methodSymbol = key => ({ gauss: "circle", gauss_step: "diamond", gradient: "square", gradient_step: "cross", annealing: "triangle-up" })[key];
+const methodDash = key => ({
+  gauss: "solid", gauss_step: "dash", gradient: "dot", gradient_step: "dashdot", annealing: "longdash"
+})[key] || "solid";
+
+function curveTrace(curve, name, color, width = 2.4, dash = "solid") {
   return {
     name, type: "scatter", mode: "lines",
     x: curve.x, y: curve.y,
-    line: { color, width, shape: "spline", smoothing: 0.3 },
+    line: { color, width, dash, shape: "spline", smoothing: 0.3 },
     hovertemplate: `${name}<br>x₂ = %{x:.3f}<br>Gᴱ = %{y:.1f} Дж/моль<extra></extra>`,
   };
 }
@@ -108,7 +113,7 @@ export function referenceChart(el, series) {
     const data = [boundaryTrace()];
     series.forEach(({ temperature, curve, rows }, index) => {
       const label = temperature.toLocaleString("ru-RU") + " K";
-      const color = css(index ? "--m-gauss_step" : "--accent");
+      const color = methodColor(index ? "gauss_step" : "gauss");
       const line = curveTrace(curve, "Модель · " + label, color);
       line.line.dash = index ? "dash" : "solid";
       data.push(line);
@@ -142,7 +147,7 @@ export function fitChart(el, runs, rows) {
   draw(el, () => ({
     data: [
       boundaryTrace(),
-      ...runs.filter((r) => r.curve).map((r) => curveTrace(r.curve, r.method_label, methodColor(r.method), runs.length > 1 ? 1.8 : 2.4)),
+      ...runs.filter((r) => r.curve).map((r) => curveTrace(r.curve, r.method_label, methodColor(r.method), runs.length > 1 ? 1.8 : 2.4, runs.length > 1 ? methodDash(r.method) : "solid")),
       experimentTrace(rows),
     ],
     layout: { xaxis: axis(X2, { range: [-0.02, 1.02] }), yaxis: axis(GE) },
@@ -158,8 +163,8 @@ export function residualChart(el, runs) {
         type: "scatter", mode: runs.length > 1 ? "lines+markers" : "markers",
         x: pts.map((r) => r.x2),
         y: pts.map((r) => ((r.gmod - r.gexp) / Math.abs(r.gexp)) * 100),
-        marker: { size: 8, color: methodColor(run.method) },
-        line: { width: 1.2, color: methodColor(run.method) },
+        marker: { size: 8, symbol: methodSymbol(run.method), color: methodColor(run.method) },
+        line: { width: 1.2, dash: methodDash(run.method), color: methodColor(run.method) },
         hovertemplate: `x₂ = %{x:.4f}<br>отклонение = %{y:+.2f} %<extra>${run.method_label}</extra>`,
       };
     }),
@@ -177,7 +182,7 @@ export function convergenceChart(el, runs) {
       name: run.method_label,
       type: "scatter", mode: "lines",
       x: run.history.it.map((i) => i + 1), y: run.history.f,
-      line: { width: 2, color: methodColor(run.method) },
+      line: { width: 2, dash: methodDash(run.method), color: methodColor(run.method) },
       hovertemplate: `итерация %{x}<br>F = %{y:.4g}<extra>${run.method_label}</extra>`,
     })),
     layout: {

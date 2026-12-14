@@ -375,6 +375,9 @@ class IsothermComparisonTests(TestCase):
         result = self.client.get(self.url, {**query, "ordered": "yes"})
         self.assertContains(result, "compare-data")
         self.assertEqual((result.context["lower"], result.context["upper"]), (0.2, 0.7))
+        self.assertEqual(len(result.context["enthalpy_rows"]), 5)
+        for _, h in result.context["enthalpy_rows"]:
+            self.assertAlmostEqual(h, 0)
         for series in result.context["series"]:
             self.assertAlmostEqual(series["a12"], 1)
             self.assertAlmostEqual(series["a21"], 2)

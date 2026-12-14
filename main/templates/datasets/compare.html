@@ -37,6 +37,12 @@
 <div class="chart" id="isotherm-comparison" hidden></div>
 <div class="table-wrap table-scroll" tabindex="0" aria-label="Параметры изотерм" role="region"><table class="table"><thead><tr><th>T, K</th><th>A₁₂</th><th>A₂₁</th><th>Диапазон x₂</th><th>Точек</th></tr></thead><tbody>
 {% for s in series %}<tr><td>{{ s.temperature }}</td><td>{{ s.a12|floatformat:5 }}</td><td>{{ s.a21|floatformat:5 }}</td><td>{{ s.xmin }} – {{ s.xmax }}</td><td>{{ s.x|length }}</td></tr>{% endfor %}
-</tbody></table></div></div></section>{{ series|json_script:"compare-data" }}
+</tbody></table></div>
+{% if enthalpy_rows %}
+<details><summary>Оценка избыточной энтальпии Hᴱ</summary>
+<p>Для {{ first.temperature }} и {{ second.temperature }} K приведена интервальная оценка по уравнению Гиббса — Гельмгольца: Δ(Gᴱ/T) / Δ(1/T). Расчёт предполагает одинаковое давление или пренебрежимо малое влияние его изменения. Разность двух подогнанных изотерм чувствительна к погрешностям исходных данных.</p>
+<table class="table"><thead><tr><th>Мольная доля x₂</th><th>Hᴱ, Дж/моль</th></tr></thead>
+<tbody>{% for x,h in enthalpy_rows %}<tr><td>{{ x|floatformat:"-5" }}</td><td>{{ h|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></details>
+{% endif %}</div></section>{{ series|json_script:"compare-data" }}
 {% endif %}{% endblock %}
 {% block scripts %}<script type="module" src="{% static 'js/isotherm-comparison.js' %}"></script>{% endblock %}
