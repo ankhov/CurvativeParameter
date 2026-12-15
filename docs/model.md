@@ -1,5 +1,7 @@
 # Модель и методы (`main/thermo.py`)
 
+[English](methods.md) · **Русский** · [Обзор](../README.ru.md)
+
 Модуль не зависит от Django.
 
 | НИР | Код |

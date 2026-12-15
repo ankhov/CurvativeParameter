@@ -1,6 +1,8 @@
 # Fitting the two-parameter Margules model
 
-[Implementation](../main/thermo.py) · [Russian technical notes](model.md) · [Reference example](../main/data/home_example.json)
+**English** · [Русский](model.md)
+
+[Implementation](../main/thermo.py) · [Reference example](../main/data/home_example.json)
 
 ## Composition and coefficients
 

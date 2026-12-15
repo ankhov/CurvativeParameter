@@ -1,5 +1,7 @@
 # Roadmap
 
+**English** · [Русский](docs/ru/roadmap.md)
+
 The order reflects research priorities. Dates depend on numerical validation and usability testing.
 
 ## Next · Inspect the fit
