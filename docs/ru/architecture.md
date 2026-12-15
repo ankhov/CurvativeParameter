@@ -2,14 +2,7 @@
 
 [English](../architecture.md) · **Русский** · [Обзор](../../README.ru.md)
 
-```mermaid
-flowchart TD
-    B["Браузер · формы и графики"] -->|HTTP| D["Django · проверка данных и прав доступа"]
-    D --> M["Подбор параметров · NumPy"]
-    D --> R["Справочник · смеси и изотермы"]
-    D --> S["SQLite · наборы, расчёты и проекты"]
-    S --> P["Отчёты DOCX"]
-```
+![Архитектура приложения Curvative Parameter](../media/architecture-ru.png)
 
 ## Как проходит расчёт
 
