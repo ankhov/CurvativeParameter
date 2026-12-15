@@ -22,11 +22,65 @@ syncThemeIcons();
 // Уведомления Django исчезают сами, ошибки — остаются дольше
 document.querySelectorAll(".toast").forEach((toast) => {
   const ttl = toast.classList.contains("alert--error") ? 9000 : 4500;
-  setTimeout(() => {
+  let timer;
+  function dismiss() {
+    clearTimeout(timer);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return toast.remove();
     toast.classList.add("is-leaving");
-    toast.addEventListener("animationend", () => toast.remove(), { once: true });
-  }, ttl);
+    setTimeout(() => toast.remove(), 220);
+  }
+  function resume() {
+    clearTimeout(timer);
+    if (!toast.matches(":hover, :focus-within")) timer = setTimeout(dismiss, ttl);
+  }
+  toast.querySelector(".toast-close").onclick = dismiss;
+  toast.onmouseenter = () => clearTimeout(timer);
+  toast.onmouseleave = resume;
+  toast.addEventListener("focusout", () => requestAnimationFrame(resume));
+  toast.addEventListener("focusin", () => clearTimeout(timer));
+  resume();
 });
+
+// Keep one hint outside scrollable panels, including native modal dialogs.
+const hint = document.createElement("div");
+hint.id = "control-hint";
+hint.setAttribute("role", "tooltip");
+let trigger, hintTimer;
+function hideHint() {
+  clearTimeout(hintTimer);
+  hint.remove();
+  if (trigger?.getAttribute("aria-describedby") === hint.id) trigger.removeAttribute("aria-describedby");
+  trigger = null;
+}
+function showHint(event) {
+  const button = event.target.closest?.("button[title], button[data-hint]");
+  if (!button || button.disabled || button === trigger) return;
+  hideHint();
+  trigger = button;
+  if (button.title) {
+    button.dataset.hint = button.title;
+    button.removeAttribute("title");
+  }
+  hintTimer = setTimeout(() => {
+    if (!button.isConnected) return;
+    hint.textContent = button.dataset.hint;
+    (button.closest("dialog, [popover]") || document.fullscreenElement || document.body).append(hint);
+    if (!button.hasAttribute("aria-describedby")) button.setAttribute("aria-describedby", hint.id);
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + (rect.width - hint.offsetWidth) / 2;
+    hint.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - hint.offsetWidth - 8)) + "px";
+    hint.style.top = (rect.bottom + hint.offsetHeight + 12 < innerHeight ?
+      rect.bottom + 8 : rect.top - hint.offsetHeight - 8) + "px";
+  }, event.type === "focusin" ? 0 : 400);
+}
+for (const name of ["pointerover", "focusin"]) document.addEventListener(name, showHint);
+for (const name of ["pointerout", "focusout"]) document.addEventListener(name, e => {
+  if (trigger?.contains(e.target) && !trigger.contains(e.relatedTarget)) hideHint();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") hideHint(); });
+document.addEventListener("pointerdown", hideHint);
+document.addEventListener("scroll", () => { if (hint.isConnected) hideHint(); }, true);
+window.addEventListener("resize", hideHint);
 
 // <form data-confirm="Текст"> — подтверждение необратимых действий
 document.addEventListener("submit", (e) => {

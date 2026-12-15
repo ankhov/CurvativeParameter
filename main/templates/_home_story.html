@@ -1,0 +1,84 @@
+{{ example|json_script:"story-data" }}
+<section class="story" aria-label="{% ui 'Работа с изотермой' %}">
+  <div class="story-stage" hidden>
+    <nav aria-label="{% ui 'Этапы расчёта' %}">
+      <a href="#measurements">{% ui 'Данные' %}</a>
+      <a href="#fitting">{% ui 'Подбор' %}</a>
+      <a href="#explore">{% ui 'Модель' %}</a>
+      <a href="#compare">{% ui 'Методы' %}</a>
+      <a href="#publish">{% ui 'Экспорт' %}</a>
+    </nav>
+    <figure class="story-figure">
+      <figcaption><strong>{{ example.system }}</strong><span>{{ example.temperature }} K</span></figcaption>
+      <svg viewBox="0 0 640 380" role="img" aria-label="{% ui 'Изотерма смеси' %}"
+           data-energy="{% ui 'Gᴱ, Дж/моль' %}" data-error="{% ui 'RMSE, Дж/моль' %}"
+           data-steps="{% ui 'Итерации' %}">
+        <g id="energy">
+          <g class="axes"></g>
+          <path class="curve" pathLength="1"/>
+          <path class="trial" hidden/>
+          <g class="observations"></g>
+        </g>
+        <g id="convergence" hidden><g class="axes"></g></g>
+      </svg>
+      <div class="story-key">
+        <span class="measured">{% ui 'Экспериментальные точки' %}</span>
+        <span class="fitted">{% ui 'Модель Маргулеса' %}</span>
+        <span class="adjusted">{% ui 'Пробная модель' %}</span>
+        <span class="scale-note">{% ui 'Число итераций по логарифмической шкале' %}</span>
+      </div>
+    </figure>
+  </div>
+  <div class="chapters">
+    <section id="measurements">
+      <span class="chapter-label">01 / 05</span>
+      <h2>{% ui 'Начните с двух столбцов' %}</h2>
+      <p>{% ui 'Вставьте данные из таблицы или загрузите CSV. Если указана доля первого компонента, мы пересчитаем её в долю второго.' %}</p>
+      <div class="sample-data">
+        <div><span>x₁</span><span>→ x₂</span><span>{% ui 'Gᴱ, Дж/моль' %}</span></div>
+        {% for x, g in example.points|slice:":4" %}
+          <div><span data-x1></span><span>{{ x|floatformat:4 }}</span><span>{{ g|floatformat:0 }}</span></div>
+        {% endfor %}
+      </div>
+      <small>{{ example.points|length }} {% ui 'измерений при' %} {{ example.temperature }} K</small>
+    </section>
+    <section id="fitting">
+      <span class="chapter-label">02 / 05</span>
+      <h2>{% ui 'От точек к кривой' %}</h2>
+      <p>{% ui 'Метод наименьших квадратов подбирает параметры Маргулеса. RMSE показывает, насколько кривая отклоняется от измерений.' %}</p>
+      <dl class="story-values">
+        <div><dt>A₁₂</dt><dd>{{ example.a12|floatformat:4 }}</dd></div>
+        <div><dt>A₂₁</dt><dd>{{ example.a21|floatformat:4 }}</dd></div>
+        <div><dt>{% ui 'RMSE, Дж/моль' %}</dt><dd>{{ example.rmse|floatformat:2 }}</dd></div>
+      </dl>
+    </section>
+    <section id="explore">
+      <span class="chapter-label">03 / 05</span>
+      <h2>{% ui 'Измените форму кривой' %}</h2>
+      <p>{% ui 'Сдвиньте A₁₂ или A₂₁. Пунктир покажет вашу модель, сплошная линия сохранит исходный подбор.' %}</p>
+      <div class="story-lab">
+        <label>A₁₂ <output for="story-a"></output><input type="range" id="story-a" min="0" max="3" step="0.0001" value="1.95"></label>
+        <label>A₂₁ <output for="story-b"></output><input type="range" id="story-b" min="0" max="3" step="0.0001" value="1.7"></label>
+        <div><strong>RMSE <output id="story-rmse"></output> {% ui 'Дж/моль' %}</strong>
+          <button type="button" class="btn btn--sm">{% ui 'Вернуть параметры' %}</button></div>
+      </div>
+    </section>
+    <section id="compare">
+      <span class="chapter-label">04 / 05</span>
+      <h2>{% ui 'Пять путей к ответу' %}</h2>
+      <p>{% ui 'На этой изотерме все пять методов дают RMSE около 32,59 Дж/моль. Посмотрите, сколько итераций потребовалось каждому.' %}</p>
+      <div class="story-methods" role="group" aria-label="{% ui 'Итерации' %}">
+        {% for key, label in methods %}
+          <button type="button" data-method="{{ key }}" aria-pressed="false"><span>{{ label|ui }}</span><span></span></button>
+        {% endfor %}
+      </div>
+      <small aria-live="polite"><span id="method-hint">{% ui 'Выберите метод, чтобы выделить его кривую.' %}</span><span id="method-result" hidden>RMSE <output></output> {% ui 'Дж/моль' %}</span></small>
+    </section>
+    <section id="publish">
+      <span class="chapter-label">05 / 05</span>
+      <h2>{% ui 'График для публикации' %}</h2>
+      <p>{% ui 'Настройте подписи и масштаб в быстром подборе. Сохраните рисунок в SVG или PNG, а таблицу с отклонениями — в CSV.' %}</p>
+      <a class="btn btn--primary" href="{% url 'quick_fit' %}">{% ui 'Открыть пример' %} <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</section>

@@ -20,6 +20,7 @@
     </div>
   </div>
   <div class="row">
+    {% include "projects/pin.html" %}
     <a class="btn" href="{% url 'dataset_create' %}?copy={{ table.pk }}{% if table.saturation %}&amp;mode=pressure{% endif %}">{% ui 'Создать копию' %}</a>
     <a class="btn btn--primary" href="{% url 'calculate' %}?{% if table.saturation %}mode=pressure&amp;{% endif %}dataset={{ table.pk }}">{% include "_icon.html" with name="play" %} {% ui 'Рассчитать' %}</a>
   </div>

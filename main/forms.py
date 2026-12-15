@@ -1,5 +1,6 @@
 import math
 import re
+from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
@@ -12,10 +13,18 @@ MIN_POINTS = 2
 MAX_POINTS = 500
 
 
-def parse_points(text, *, pressure=False):
-    """Строки «x2; G^E». Разделитель — «;», «,», табуляция или пробел; десятичная
+def parse_points(text, *, pressure=False, basis="x2"):
+    """Строки «x1 или x2; G^E или P». Разделитель — «;», «,», табуляция или пробел; десятичная
     запятая допускается при разделителе «;» или табуляции. Строки-заголовки пропускаются.
     Возвращает список (x2, ge) или бросает ValidationError со списком ошибок по строкам."""
+    if basis not in ("auto", "x1", "x2"):
+        raise forms.ValidationError(ui("Выберите x₁ или x₂ для первого столбца."))
+    automatic = basis == "auto"
+    if automatic:
+        basis = "x2"
+    factors = {"pa": .001, "па": .001, "mpa": 1000, "мпа": 1000, "bar": 100, "бар": 100,
+               "kj/mol": 1000, "кдж/моль": 1000}
+    factor = 1
     points, errors = [], []
     seen = set()
     first = True
@@ -25,9 +34,17 @@ def parse_points(text, *, pressure=False):
             continue
         if first:
             first = False
-            if pressure and re.fullmatch(r"x[2₂](?: *[;,\t] *| +)p(?: *,? *(?:кпа|kpa))?", line, re.I):
-                continue
-            if not pressure and re.fullmatch(r"x[2₂](?: *[;,\t] *| +)g(?:\^?e|ᴱ)(?: *,? *(?:дж/моль|j/mol))?", line, re.I):
+            quantity = r"p(?: *,? *([км]?па|[km]?pa|bar|бар))?" if pressure else r"g(?:\^?e|ᴱ)(?: *,? *(к?дж/моль|k?j/mol))?"
+            title = re.sub(r"\(([^()]+)\)$|\[([^\[\]]+)\]$", r" \1\2", line)
+            header = re.fullmatch(r"x([12₁₂])(?: *[;,\t] *| +)" + quantity, title, re.I)
+            if header:
+                detected = "x1" if header[1] in "1₁" else "x2"
+                if automatic:
+                    basis = detected
+                if detected != basis:
+                    raise forms.ValidationError(ui("Заголовок не совпадает с выбранной долей. Проверьте x₁ и x₂."))
+                unit = header[2] or ""
+                factor = 1e-6 if unit.startswith(("m", "м")) else factors.get(unit.lower(), 1)
                 continue
         if ";" in line or "\t" in line:
             parts = [p.strip().replace(",", ".") for p in line.replace("\t", ";").split(";")]
@@ -40,7 +57,11 @@ def parse_points(text, *, pressure=False):
             continue
         try:
             x, g = (float(p) for p in parts)
-        except ValueError:
+            g *= factor
+            if basis == "x1" and 0 <= x <= 1:
+                # Subtract before conversion to float so 1 - 0.8 matches a direct 0.2.
+                x = float(1 - Decimal(parts[0]))
+        except (ValueError, InvalidOperation):
             errors.append(f"Row {lineno}: expected two numbers, got “{line[:60]}”" if get_language() == "en" else f"Строка {lineno}: ожидаются два числа, получено «{line[:60]}»")
             continue
         if not (math.isfinite(x) and math.isfinite(g)):
@@ -48,9 +69,9 @@ def parse_points(text, *, pressure=False):
         elif pressure and (not 0 <= x <= 1 or g <= 0):
             errors.append(f"Row {lineno}: composition must be between 0 and 1 and pressure must be positive in kPa." if get_language() == "en" else f"Строка {lineno}: нужен состав от 0 до 1 и положительное давление в кПа.")
         elif not pressure and not 0 < x < 1:
-            errors.append(f"Row {lineno}: x2 = {x} outside (0, 1)" if get_language() == "en" else f"Строка {lineno}: x2 = {x} вне интервала (0; 1)")
+            errors.append(f"Row {lineno}: {basis} = {parts[0]} outside (0, 1)" if get_language() == "en" else f"Строка {lineno}: {basis} = {parts[0]} вне интервала (0; 1)")
         elif not pressure and x in seen:
-            errors.append(f"Row {lineno}: duplicate x2." if get_language() == "en" else f"Строка {lineno}: значения x2 повторяются.")
+            errors.append(f"Row {lineno}: duplicate {basis}." if get_language() == "en" else f"Строка {lineno}: значения {basis} повторяются.")
         else:
             seen.add(x)
             points.append((x, g))
@@ -107,7 +128,7 @@ class IsothermForm(forms.Form):
             self.add_error("points", ui("Вставьте точки или загрузите файл."))
             return data
         try:
-            data["parsed_points"] = parse_points(text, pressure=self.pressure)
+            data["parsed_points"] = parse_points(text, pressure=self.pressure, basis=self.data.get("basis", "x2"))
             if self.pressure:
                 validate_pressure_fit(x for x, _ in data["parsed_points"])
         except forms.ValidationError as e:
@@ -120,8 +141,8 @@ class PressureCheckForm(forms.Form):
     p2 = DecimalInput(label="Давление насыщенного пара компонента 2, кПа", localize=True)
     uncertainty = DecimalInput(label="Неопределённость давления ±, кПа (общая для серии)",
                                    localize=True, required=False, min_value=0)
-    points = forms.CharField(label="Независимые измерения x₂ и P, кПа", widget=forms.Textarea(attrs={"rows": 5}),
-                             help_text="Вставьте два столбца через табуляцию или точку с запятой. Заголовок x2;P необязателен.")
+    points = forms.CharField(label="Состав и давление P, кПа", widget=forms.Textarea(attrs={"rows": 5}),
+                             help_text="Разделите состав и давление табуляцией или точкой с запятой.")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -130,7 +151,7 @@ class PressureCheckForm(forms.Form):
         self.fields["points"].widget.attrs.update({"class": "textarea", "spellcheck": "false"})
 
     def clean_points(self):
-        return parse_points(self.cleaned_data["points"], pressure=True)
+        return parse_points(self.cleaned_data["points"], pressure=True, basis=self.data.get("basis", "x2"))
 
     def clean(self):
         data = super().clean()

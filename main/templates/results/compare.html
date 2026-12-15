@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% ui 'Сравнение расчётов' %}{% endblock %}
+{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <nav class="breadcrumbs"><a href="{% url 'result_list' %}{{ history_suffix }}">{% ui 'История' %}</a></nav>
+    <h1>{% ui 'Сравнение расчётов' %}</h1>
+    <p class="lead">{% ui 'Проверьте порядок компонентов. x₂ — мольная доля второго компонента.' %}</p>
+  </div>
+  <div class="row">
+    {% include "projects/pin.html" %}
+    <a class="btn" href="{% url 'result_list' %}{{ history_suffix }}">{% ui 'Изменить выбор' %}</a>
+  </div>
+</div>
+<div class="stack">
+  <section class="card">
+    <div class="card__head">
+      <h2>{{ quantity }}(x₂) · {{ unit }}</h2>
+      <label class="line-style"><input type="checkbox" id="show-measurements" checked> {% ui 'Эксперимент' %}</label>
+    </div>
+    <div class="chart" id="saved-comparison" data-unit="{{ unit }}" data-quantity="{{ quantity }}"></div>
+  </section>
+  <section class="card card--flush">
+    <div class="table-wrap" tabindex="0">
+      <table class="table saved-runs">
+        <thead><tr>
+          <th>{% ui 'Набор данных' %}</th><th>{% ui 'Метод' %}</th>
+          <th class="num">T, K</th><th class="num">A₁₂</th><th class="num">A₂₁</th>
+          <th class="num">RMSE, {{ unit }}</th><th class="num">δ̄, %</th><th class="num">{% ui 'Итерации' %}</th>
+        </tr></thead>
+        <tbody>
+        {% for r in runs %}
+          <tr>
+            <td><a class="row-link" href="{% url 'result_detail' r.pk %}{{ history_suffix }}"><span class="swatch"></span> №{{ r.pk }} · {{ r.title }}</a>
+            {% firstof r.solution r.table.solution as mixture %}
+            {% if mixture and mixture not in r.title %}<div class="small muted">{{ mixture }}</div>{% endif %}</td>
+            <td>{{ r.algorithm|ui }}{% if not r.converged %}<div class="small">{% include "_icon.html" with name="alert" size=14 %} {{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}</div>{% endif %}</td>
+            <td class="num">{{ r.temperature }}</td><td class="num">{{ r.param_a|floatformat:6 }}</td><td class="num">{{ r.param_b|floatformat:6 }}</td>
+            <td class="num">{{ r.metrics.rmse|floatformat:4|default:"—" }}</td><td class="num">{{ r.average_op|floatformat:3|default:"—" }}</td>
+            <td class="num">{{ r.iterations }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <p class="hint">{% ui 'Погрешности рассчитаны по собственным точкам каждого набора.' %}</p>
+</div>
+{{ series|json_script:"saved-series" }}
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/saved-comparison.js' %}"></script>{% endblock %}

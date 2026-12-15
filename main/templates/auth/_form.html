@@ -10,9 +10,9 @@
     <label class="label" for="{{ field.id_for_label }}">{{ field.label|ui }}{% if not field.field.required %} <span class="unit">{% ui '— необязательно' %}</span>{% endif %}</label>
     <input class="input" type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
            value="{% if field.field.widget.input_type != 'password' %}{{ field.value|default:'' }}{% endif %}"
-           {% if field.field.required %}required{% endif %} {% if field.errors %}aria-invalid="true"{% endif %}
+           {% if field.field.required %}required{% endif %} {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.id_for_label }}-errors"{% endif %}
            autocomplete="{% if field.html_name == 'username' %}username{% elif field.html_name == 'email' %}email{% elif field.html_name == 'password' %}current-password{% else %}new-password{% endif %}">
-    {% for e in field.errors %}<span class="error-text">{{ e|ui }}</span>{% endfor %}
+    {% if field.errors %}<div id="{{ field.id_for_label }}-errors" class="error-text" role="alert">{% for e in field.errors %}<div>{{ e|ui }}</div>{% endfor %}</div>{% endif %}
     {% if field.help_text and field.html_name != 'password1' %}<span class="hint">{{ field.help_text|striptags|ui }}</span>{% endif %}
   </div>
 {% endfor %}

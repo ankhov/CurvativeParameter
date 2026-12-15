@@ -1,7 +1,7 @@
 import { translate } from "./locale.js";
 // Предпросмотр точек при вводе. Только для наглядности: окончательная проверка — на сервере.
-import { pointsChart } from "./charts.js?v=9";
-import { esc, fmt } from "./result-view.js?v=11";
+import { pointsChart } from "./charts.js?v=13";
+import { esc, fmt } from "./result-view.js?v=14";
 
 const textarea = document.getElementById("id_points");
 const pressure = Boolean(textarea.form.elements.p1);
@@ -11,10 +11,12 @@ const emptyEl = document.getElementById("preview-empty");
 const summary = document.getElementById("preview-summary");
 const issuesEl = document.getElementById("preview-issues");
 
-import { validate } from "./points.js?v=2";
+import { validate } from "./points.js?v=5";
 
 function update(text) {
-  const { points, issues } = validate(text, pressure, Number(issuesEl.dataset.min), Number(issuesEl.dataset.max));
+  const { points, issues } = validate(text, pressure, {
+    min: Number(issuesEl.dataset.min), max: Number(issuesEl.dataset.max), basis: textarea.form.elements.basis.value,
+  });
   points.sort((a, b) => a[0] - b[0]);
   const has = points.length > 0;
   chartEl.hidden = !has;
@@ -44,6 +46,7 @@ async function updateSource() {
   if (fileInput.files[0] === f) update(text);
 }
 fileInput.addEventListener("change", updateSource);
+textarea.form.elements.basis.addEventListener("input", updateSource);
 if (textarea.form.hasAttribute("data-from-quick-fit")) {
   const status = document.getElementById("transfer-status");
   status.textContent = translate("Точек для переноса в этой вкладке нет. Вставьте измерения или вернитесь к быстрому подбору.");

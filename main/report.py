@@ -66,7 +66,7 @@ def plot_png(runs, points, pressure):
     return output.getvalue()
 
 
-def report_docx(payload, runs, lang):
+def report_docx(payload, runs, lang, *, chart=True, measurements=True, compact=False, digits=7):
     ds = payload["dataset"]
     pressure = bool(ds.get("saturation"))
     points = [r for r in runs[0]["rows"] if not r.get("boundary")]
@@ -80,7 +80,10 @@ def report_docx(payload, runs, lang):
     def paragraph(text, size=21, bold=False, color="20232A"):
         safe = escape(re.sub(r"[\x00-\x08\x0b-\x1f]", "", str(text)))
         weight = "<w:b/>" if bold else ""
-        paragraphs.append(f'<w:p><w:pPr><w:spacing w:before="45" w:after="45"/></w:pPr>'
+        spacing = 15 if compact else 45
+        if compact:
+            size = max(17, size - 2)
+        paragraphs.append(f'<w:p><w:pPr><w:spacing w:before="{spacing}" w:after="{spacing}"/></w:pPr>'
                           f'<w:r><w:rPr>{weight}<w:color w:val="{color}"/><w:sz w:val="{size}"/></w:rPr>'
                           f'<w:t>{safe}</w:t></w:r></w:p>')
 
@@ -121,27 +124,29 @@ def report_docx(payload, runs, lang):
         if run.get("converged") is False:
             limited.append(name)
         rmse = metrics.get("rmse")
-        rows.append([name, f'{params["a12"]:.7g}', f'{params["a21"]:.7g}',
+        rows.append([name, f'{params["a12"]:.{digits}g}', f'{params["a21"]:.{digits}g}',
                      f"{rmse:.6g}" if rmse is not None else "—", run["iterations"], status[run.get("converged")]])
     table([tr("Метод", "Method"), "A₁₂", "A₂₁", "RMSE, " + unit, tr("Итерации", "Iterations"),
-           tr("Сходимость", "Converged")], rows, [2850, 1350, 1350, 1450, 1200, 1400], True)
+           tr("Сходимость", "Converged")], rows, [2850, 1350, 1350, 1450, 1200, 1400], chart)
     if limited:
         paragraph(tr("Достигнут лимит итераций", "Iteration limit reached") + " · " + ", ".join(limited),
                   20, True)
         paragraph(tr("Для этих методов критерий остановки не выполнен. Проверьте параметры перед пересчётом.",
                      "These methods did not meet the stopping criterion. Check the parameters before reuse."), 18)
-    paragraph(tr("Модель и эксперимент", "Model and experiment"), 25, True)
-    paragraphs.append(DRAWING)
-    paragraph(tr("Точки обозначают измерения. Цвета линий соответствуют методам в таблице.",
-                 "Dots show measurements. Line colors match the methods in the table."), 18)
+    if chart:
+        paragraph(tr("Модель и эксперимент", "Model and experiment"), 25, True)
+        paragraphs.append(DRAWING)
+        paragraph(tr("Точки обозначают измерения. Цвета линий соответствуют методам в таблице.",
+                     "Dots show measurements. Line colors match the methods in the table."), 18)
     if points:
         x = [point["x2"] for point in points]
         paragraph(tr("Диапазон измерений", "Measured range") + f" · {min(x):.12g} ≤ x₂ ≤ {max(x):.12g}", 18)
-    if len(runs) > 1:
+    if chart and len(runs) > 1:
         paragraph(tr("Близкие кривые могут перекрываться.", "Closely matching curves may overlap."), 18)
-    paragraph(tr("Измерения", "Measurements"), 25, True)
-    table(["x₂", tr("Эксперимент", "Experiment") + ", " + unit],
-          [[row["x2"], row["gexp"]] for row in points], [3800, 5800])
+    if measurements:
+        paragraph(tr("Измерения", "Measurements"), 25, True)
+        table(["x₂", tr("Эксперимент", "Experiment") + ", " + unit],
+              [[row["x2"], row["gexp"]] for row in points], [3800, 5800])
     paragraphs.append('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
                       '<w:pgMar w:top="1050" w:right="1100" w:bottom="1050" w:left="1100" '
                       'w:header="500" w:footer="500" w:gutter="0"/></w:sectPr>')
@@ -156,20 +161,21 @@ def report_docx(payload, runs, lang):
                          f'<Relationships xmlns="{NS}/package/2006/relationships">'
                          f'<Relationship Id="rId1" Type="{NS}/officeDocument/2006/relationships/officeDocument" '
                          'Target="word/document.xml"/></Relationships>')
-        package.writestr("word/media/fit.png", plot_png(runs, points, pressure))
-        package.writestr("word/_rels/document.xml.rels",
-                         f'<Relationships xmlns="{NS}/package/2006/relationships">'
-                         f'<Relationship Id="fit" Type="{NS}/officeDocument/2006/relationships/image" '
-                         'Target="media/fit.png"/></Relationships>')
+        if chart:
+            package.writestr("word/media/fit.png", plot_png(runs, points, pressure))
+            package.writestr("word/_rels/document.xml.rels",
+                             f'<Relationships xmlns="{NS}/package/2006/relationships">'
+                             f'<Relationship Id="fit" Type="{NS}/officeDocument/2006/relationships/image" '
+                             'Target="media/fit.png"/></Relationships>')
         package.writestr("word/document.xml",
                          f'<w:document xmlns:w="{NS}/wordprocessingml/2006/main"><w:body>'
                          + "".join(paragraphs) + "</w:body></w:document>")
     return buf.getvalue()
 
 
-def export_report(payload, kind, csv_data, lang="ru"):
+def export_report(payload, kind, csv_data, lang="ru", **options):
     runs = payload.get("runs") or [payload]
-    report = report_docx(payload, runs, lang)
+    report = report_docx(payload, runs, lang, **options)
     if kind == "docx":
         content, mime = report, DOCX
     else:

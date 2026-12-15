@@ -209,6 +209,22 @@ class CalculationApiTests(TestCase):
         self.client.post(reverse("set_language"), {"language": "ru", "next": target})
         self.assertContains(self.client.get(reverse("calculate")), "Сравнить все методы")
 
+    def test_home_walkthrough_matches_public_example(self):
+        from main import home_example
+
+        example = self.client.get(reverse("home")).context["example"]
+        fit = self.client.get(reverse("quick_fit")).context
+        self.assertEqual(example["system"], fit["system"])
+        self.assertEqual(example["temperature"], fit["temperature"])
+        points = [[row["x2"], row["gexp"]] for row in fit["plot"]["rows"]]
+        self.assertEqual(example["points"], points)
+        for name in ("a12", "a21", "rt"):
+            self.assertAlmostEqual(example[name], fit["plot"][name])
+        self.assertAlmostEqual(example["rmse"], fit["metrics"]["rmse"])
+        for key, trace in home_example.build(points)["methods"].items():
+            self.assertEqual(example["methods"][key][-1], trace[-1])
+            self.assertAlmostEqual(trace[-1][1], 32.59, places=2)
+
     def test_liquid_home_before_and_after_login(self):
         for action in ("Перейти к расчёту", "Начать расчёт"):
             page = self.client.get(reverse("home"))
@@ -383,7 +399,8 @@ class ReferenceTests(TestCase):
                               ({"q": "этанол"}, "Сбросить поиск"),
                               ({"system": ReferenceEntry.objects.first().system}, "К результатам поиска")]:
             with self.subTest(label=label):
-                self.assertContains(self.client.get(url, params), f'<a href="{url}">{label}</a>', html=True)
+                tab = ' class="tab"' if "section" in params else ""
+                self.assertContains(self.client.get(url, params), f'<a{tab} href="{url}">{label}</a>', html=True)
 
     def test_catalog_search_and_pagination(self):
         url = reverse("reference")

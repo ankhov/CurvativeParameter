@@ -1,4 +1,5 @@
 import { translate } from "./locale.js";
+import { figureLabel, openFigure, styleScreen } from "./figure.js";
 // Графики на Plotly (window.Plotly подключается на странице). Цвета берутся из CSS-токенов,
 // поэтому при смене темы все графики перерисовываются.
 
@@ -11,6 +12,10 @@ const GE = `G<sup>E</sup>${translate(", Дж/моль")}`;
 const config = {
   responsive: true,
   displaylogo: false,
+  modeBarButtonsToAdd: [{
+    name: figureLabel, click: openFigure,
+    icon: { width: 24, height: 24, path: "M2 5h5V3h4v6H7V7H2zM13 5h9v2h-9zM2 11h11v2H2zM15 9h4v2h3v2h-3v2h-4zM2 17h3v-2h4v6H5v-2H2zM11 17h11v2H11z" },
+  }],
   modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines",
     "hoverClosestCartesian", "hoverCompareCartesian"],
   toImageButtonOptions: { format: "png", scale: 2, filename: "curvativeparameter" },
@@ -18,11 +23,11 @@ const config = {
 
 function axis(title, extra = {}) {
   return {
-    title: { text: title, standoff: 10, font: { size: 13 } },
+    title: { text: title, standoff: 10, font: { size: 15 } },
     gridcolor: css("--border"),
     zerolinecolor: css("--border-strong"),
     linecolor: css("--border-strong"),
-    tickfont: { family: css("--font-mono"), size: 11.5 },
+    tickfont: { family: css("--font-mono"), size: 13 },
     automargin: true,
     ...extra,
   };
@@ -35,14 +40,34 @@ function baseLayout(layout) {
     font: { family: css("--font-sans"), color: css("--text-2"), size: 12.5 },
     margin: { l: 64, r: 16, t: 36, b: 52 },
     hovermode: "closest",
+    modebar: { bgcolor: css("--surface"), color: css("--text-3"), activecolor: css("--text") },
     hoverlabel: { font: { family: css("--font-mono"), size: 12 }, bgcolor: css("--surface"), bordercolor: css("--border-strong") },
-    legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", bgcolor: "rgba(0,0,0,0)", font: { size: 12 } },
+    legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", bgcolor: "rgba(0,0,0,0)", font: { size: 13 } },
     separators: ", ",
     ...layout,
   };
 }
 
 const charts = new Map();
+const compositionViews = new WeakMap();
+
+// The result container survives unit changes, but a new run gets its own container.
+export function compositionView(root) {
+  if (!compositionViews.has(root)) compositionViews.set(root, { range: null });
+  return compositionViews.get(root);
+}
+
+function pointSizes(trace, index) {
+  return trace.customdata.map(i => i === index ? 15 : 8);
+}
+
+export function selectMeasurement(root, index) {
+  compositionView(root).point = index;
+  for (const el of root.querySelectorAll("[data-chart]")) {
+    const i = el.data?.findIndex(trace => trace.customdata);
+    if (i >= 0) window.Plotly.restyle(el, { "marker.size": [pointSizes(el.data[i], index)] }, [i]);
+  }
+}
 
 /** Рисует график; build() возвращает {data, layout} и вызывается заново при смене темы. */
 function chartFailed(el) {
@@ -52,7 +77,7 @@ function chartFailed(el) {
   el.textContent = translate("График недоступен. Проверьте соединение и обновите страницу, сохранив введённые данные.");
 }
 
-export function draw(el, build) {
+export function draw(el, build, keepView = false) {
   if (!window.Plotly?.react) return chartFailed(el);
   for (const node of charts.keys()) {
     if (!node.isConnected) {
@@ -67,19 +92,42 @@ export function draw(el, build) {
   };
   try {
     const { data, layout } = build();
+    const view = compositionViews.get(el.closest(".result-content"));
+    if (view) {
+      for (const trace of data) {
+        if (view.solid && trace.line) trace.line.dash = "solid";
+        if (view.point != null && trace.customdata) trace.marker.size = pointSizes(trace, view.point);
+      }
+    }
+    if (view?.range && layout.xaxis?.title?.text === X2) {
+      layout.xaxis.range = [...view.range];
+    }
+    if (keepView && el.layout) {
+      for (const key of ["xaxis", "yaxis"]) {
+        const axis = el.layout[key];
+        if (axis?.range && !axis.autorange) Object.assign(layout[key], {range: [...axis.range], autorange: false});
+      }
+      data.forEach((trace, i) => {
+        if (el.data[i]?.visible === "legendonly") trace.visible = "legendonly";
+      });
+    }
     const options = el.id === "fit-plot" ? { ...config, displayModeBar: false } : config;
-    window.Plotly.react(el, data, baseLayout(layout), options).catch(fail);
+    const styled = baseLayout(layout);
+    styleScreen(data, styled);
+    window.Plotly.react(el, data, styled, options).catch(fail);
   } catch {
     fail();
   }
 }
 
-document.addEventListener("themechange", () => {
+function refreshCharts() {
   for (const [el, build] of charts) {
-    if (el.isConnected) draw(el, build);
+    if (el.isConnected) draw(el, build, true);
     else charts.delete(el);
   }
-});
+}
+document.addEventListener("themechange", refreshCharts);
+document.addEventListener("chartstylechange", refreshCharts);
 
 export function resize(el) {
   if (charts.has(el)) window.Plotly.Plots.resize(el);
@@ -91,6 +139,7 @@ function experimentTrace(rows, name = translate("Эксперимент")) {
   const pts = rows.filter((r) => !r.boundary);
   return {
     name,
+    customdata: pts.map((_, i) => i),
     type: "scatter", mode: "markers",
     x: pts.map((r) => r.x2), y: pts.map((r) => r.gexp),
     marker: { size: 8, color: css("--text"), line: { width: 1.5, color: css("--surface") } },
@@ -136,6 +185,7 @@ export function pointsChart(el, rows, options = {}) {
   draw(el, () => {
     const traces = [];
     if (curve) traces.push(curveTrace(curve, curveName, css("--accent")));
+    if (options.trial) traces.push(curveTrace(options.trial, options.trialName, methodColor("gauss"), 2.6, "dash"));
     if (rows.length) traces.push(experimentTrace(rows, pointName));
     return {
       data: pressure ? pressureTraces(traces) : [boundaryTrace(), ...traces],
@@ -207,8 +257,11 @@ export function fitChart(el, runs, rows) {
 export function residualChart(el, runs) {
   draw(el, () => ({
     data: runs.map((run) => {
-      const pts = run.rows.filter((r) => !r.boundary && r.gexp !== 0);
+      const measured = run.rows.filter(r => !r.boundary);
+      const indices = measured.flatMap((r, i) => r.gexp !== 0 ? [i] : []);
+      const pts = indices.map(i => measured[i]);
       return {
+        customdata: indices,
         name: run.method_label,
         type: "scatter", mode: runs.length > 1 ? "lines+markers" : "markers",
         x: pts.map((r) => r.x2),

@@ -11,14 +11,14 @@
 {% if not selected %}
 <section class="catalog-intro">
   <h1>{% ui 'Термодинамический справочник' %}</h1>
-  <nav class="catalog-switch" aria-label="{% ui 'Разделы справочника' %}">
-    <a href="{% url 'reference' %}{% querystring section=None page=None %}" {% if not pressure %}aria-current="page"{% endif %}>{% ui 'Энергия смесей' %}</a>
-    <a href="{% url 'reference' %}{% querystring section='pressure' page=None %}" {% if pressure %}aria-current="page"{% endif %}>{% ui 'Давления чистых веществ' %}</a>
+  <nav class="tabs catalog-switch" aria-label="{% ui 'Разделы справочника' %}">
+    <a class="tab" href="{% url 'reference' %}{% querystring section=None page=None %}" {% if not pressure %}aria-current="page"{% endif %}>{% ui 'Энергия смесей' %}</a>
+    <a class="tab" href="{% url 'reference' %}{% querystring section='pressure' page=None %}" {% if pressure %}aria-current="page"{% endif %}>{% ui 'Давления чистых веществ' %}</a>
   </nav>
   <form class="catalog-search" method="get" role="search">
     {% if pressure %}<input type="hidden" name="section" value="pressure">{% endif %}
     <label for="catalog-query">{% if pressure %}{% ui 'Найти вещество' %}{% else %}{% ui 'Найти смесь по одному или двум компонентам' %}{% endif %}</label>
-    <div><input id="catalog-query" class="input" type="search" name="q" value="{{ query }}" maxlength="200" placeholder="{% if pressure %}{% ui 'Например, этанол' %}{% else %}{% ui 'Например, этанол + хлорбутан' %}{% endif %}"><button class="btn" type="submit">{% ui 'Найти' %}</button></div>
+    <div><input id="catalog-query" class="input" type="search" name="q" value="{{ query }}" maxlength="200" placeholder="{% if pressure %}{% ui 'Например, этанол' %}{% else %}{% ui 'Например, этанол + хлорбутан' %}{% endif %}"><button class="btn btn--primary" type="submit">{% ui 'Найти' %}</button></div>
     {% if not pressure %}
     <div class="catalog-filters">
       <label><input type="checkbox" name="measured" value="1" {% if measured %}checked{% endif %}> {% ui 'Есть экспериментальные точки' %}</label>
@@ -56,9 +56,9 @@
   <header>
     <p>{% if pressure %}{% ui 'Давление насыщенного пара' %}{% else %}{% ui 'Параметры Маргулеса' %}{% endif %}</p>
     <h1>{{ name|ui }}</h1>
-    <nav class="catalog-switch" aria-label="{% ui 'Представление данных' %}">
-      <a href="{% url 'reference' %}{% querystring view=None %}" {% if not graph %}aria-current="page"{% endif %}>{% ui 'Таблица' %}</a>
-      <a href="{% url 'reference' %}{% querystring view='graph' %}" {% if graph %}aria-current="page"{% endif %}>{% if pressure %}{% ui 'График по температуре' %}{% else %}{% ui 'Модель Gᴱ(x₂)' %}{% endif %}</a>
+    <nav class="tabs catalog-switch" aria-label="{% ui 'Представление данных' %}">
+      <a class="tab" href="{% url 'reference' %}{% querystring view=None %}" {% if not graph %}aria-current="page"{% endif %}>{% ui 'Таблица' %}</a>
+      <a class="tab" href="{% url 'reference' %}{% querystring view='graph' %}" {% if graph %}aria-current="page"{% endif %}>{% if pressure %}{% ui 'График по температуре' %}{% else %}{% ui 'Модель Gᴱ(x₂)' %}{% endif %}</a>
     </nav>
   </header>
   {% if pressure %}

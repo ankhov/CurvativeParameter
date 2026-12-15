@@ -1,8 +1,9 @@
 import { prepareSelects } from "./select.js";
-import { translate } from "./locale.js?v=2";
+import { figureLabel, openFigure } from "./figure.js";
+import { translate } from "./locale.js?v=4";
 import { displayRun, unitSelector } from "./units.js?v=2";
 // Отрисовка результата расчёта (одиночного и сравнения методов) из JSON API.
-import { differenceChart, convergenceChart, fitChart, resize, residualChart } from "./charts.js?v=9";
+import { compositionView, differenceChart, convergenceChart, fitChart, resize, residualChart, selectMeasurement } from "./charts.js?v=13";
 
 let precision = 4;
 try {
@@ -33,6 +34,8 @@ export function rmseComparison(metrics, unit = translate("Дж/моль"), digit
 const stat = (label, value, unit = "", cls = "") =>
   `<div class="stat ${cls}"><div class="stat__label">${label}</div><div class="stat__value">${value}${unit ? `<span class="stat__unit">${unit}</span>` : ""}</div></div>`;
 
+const desktop = matchMedia("(min-width: 961px) and (pointer: fine)");
+
 export function rowsTable(rows, pressure, unit, digits) {
   const quantity = pressure ? "P" : "Gᴱ";
 
@@ -48,7 +51,8 @@ export function rowsTable(rows, pressure, unit, digits) {
         </tr></thead>
         <tbody>${rows.map((r) => `
           <tr class="${r.boundary ? "is-boundary" : ""}" ${r.boundary ? `title="${translate("Граничное условие: чистый компонент, Gᴱ = 0. Не входит в средние погрешности.")}"` : ""}>
-            <td class="num">${fmt(r.x2, 4)}</td>
+            <td class="num">${r.boundary || !desktop.matches || !window.Plotly?.react ? fmt(r.x2, 4) :
+              `<button type="button" data-pick-point aria-pressed="false" title="${translate("Выделить на графике")}">${fmt(r.x2, 4)}</button>`}</td>
             <td class="num">${fmt(r.gexp, digits)}</td>
             <td class="num">${fmt(r.gmod, digits)}</td>
             <td class="num">${r.boundary ? translate("граница") : fmt(r.abs, digits)}</td>
@@ -64,6 +68,33 @@ export function rowsTable(rows, pressure, unit, digits) {
 function setupTabs(root, renderers) {
   const tabs = [...root.querySelectorAll("[role=tab]")];
   const drawn = new Set();
+  const card = tabs[0].closest(".card");
+  const view = compositionView(root);
+  const rangeLabel = card.querySelector("[data-x-range]");
+  const format = new Intl.NumberFormat(document.documentElement.lang, { maximumSignificantDigits: 6 });
+  function showRange(key) {
+    rangeLabel.textContent = key !== "convergence" && view.range
+      ? "x₂ · " + view.range.map(x => format.format(x)).join(" – ") : "";
+  }
+  function trackZoom(el) {
+    const key = el.dataset.chart;
+    if (key === "convergence" || !el.on) return;
+    el.on("plotly_relayout", change => {
+      if (el.closest("[hidden]")) return;
+      if (change["xaxis.autorange"]) {
+        view.range = null;
+        for (const other of drawn) {
+          if (other !== key && other !== "convergence") drawn.delete(other);
+        }
+      }
+      else if ("xaxis.range" in change || "xaxis.range[0]" in change) {
+        const range = el.layout.xaxis.range;
+        if (!range?.every(Number.isFinite)) return;
+        view.range = [...range];
+      } else return;
+      showRange(key);
+    });
+  }
   const show = (tab) => {
     tabs.forEach((t) => {
       const on = t === tab;
@@ -73,7 +104,19 @@ function setupTabs(root, renderers) {
     });
     const key = tab.dataset.panel;
     const el = root.querySelector(`[data-chart="${key}"]`);
-    if (!drawn.has(key)) { renderers[key](el); drawn.add(key); } else resize(el);
+    if (!drawn.has(key)) {
+      const firstDraw = !el.data;
+      renderers[key](el);
+      drawn.add(key);
+      if (firstDraw) trackZoom(el);
+    } else {
+      resize(el);
+      if (key !== "convergence" && el.data && view.range &&
+          view.range.some((value, i) => value !== el.layout.xaxis.range?.[i])) {
+        window.Plotly.relayout(el, { "xaxis.range": [...view.range] });
+      }
+    }
+    showRange(key);
   };
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => show(t));
@@ -83,8 +126,19 @@ function setupTabs(root, renderers) {
     });
   });
   show(tabs[0]);
-  const card = tabs[0].closest(".card");
   const active = () => card.querySelector("[role=tabpanel]:not([hidden]) .chart");
+  card.querySelector("[data-reset-zoom]").onclick = () => {
+    const el = active();
+    if (!el?.data) return;
+    if (el.dataset.chart === "convergence") {
+      window.Plotly.relayout(el, { "xaxis.autorange": true, "yaxis.autorange": true });
+      return;
+    }
+    view.range = null;
+    for (const key of ["fit", "residuals", "difference"]) drawn.delete(key);
+    show(tabs.find(t => t.dataset.panel === el.dataset.chart));
+  };
+  card.querySelector("[data-figure]").onclick = () => openFigure(active());
   card.querySelectorAll("[data-download]").forEach(button => {
     button.onclick = () => {
       if (active()?.data) window.Plotly.downloadImage(active(), {
@@ -113,10 +167,13 @@ function chartCard(id, tabs) {
         <div class="tabs" role="tablist" aria-label="${translate("Графики")}">
           ${tabs.map(([key, label]) => `<button class="tab" type="button" role="tab" id="${id}-tab-${key}" aria-controls="${id}-panel-${key}" data-panel="${key}">${label}</button>`).join("")}
         </div>
+        <span class="hint" data-x-range title="${translate("Общий диапазон состава для модели, отклонений и разности")}"></span>
       </div>
       <div class="card__body">
         <div class="point-tools chart-tools">
           <button type="button" class="btn btn--sm" data-expand>${translate("На весь экран")}</button>
+          <button type="button" class="btn btn--sm" data-reset-zoom>${translate("Сбросить масштаб")}</button>
+          <button type="button" class="btn btn--sm" data-figure>${figureLabel}</button>
           <button type="button" class="btn btn--sm" data-download="png">PNG</button>
           <button type="button" class="btn btn--sm" data-download="svg">SVG</button>
           <button type="button" class="btn btn--sm" data-print>${translate("Печать / PDF")}</button>
@@ -194,8 +251,8 @@ function singleView(container, data, {unit, digits, factor}) {
   const p = data.params;
   const ds = data.dataset;
   const pressure = m.pressure;
-  const measured = data.rows.filter(r => !r.boundary && r.abs != null);
-  const worst = measured.reduce((a,b)=>a.abs >= b.abs ? a : b, measured[0]);
+  const measured = data.rows.filter(r => !r.boundary);
+  const worst = measured.reduce((a,b) => b.abs != null && (!a || b.abs > a.abs) ? b : a, null);
   const nonConverged = data.converged === false
     ? `<div class="alert alert--error"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg><div class="alert__body">${translate("Достигнут лимит итераций. Параметры получены до выполнения критерия остановки.")}</div></div>`
     : `<p class="result-status">${data.converged === true ? translate("Критерий остановки выполнен") : translate("Статус не сохранён")}</p>`;
@@ -226,7 +283,7 @@ function singleView(container, data, {unit, digits, factor}) {
         ${stat(translate("Итерации"), (data.iterations ?? 0).toLocaleString(document.documentElement.lang))}
         ${stat(translate("Время"), fmtTime(data.exec_time))}
       </div>
-      ${worst ? `<button class="btn worst-point" type="button">${translate("Максимальное |Δ| ·")} ${fmt(worst.abs,digits+1)} ${unit} ${translate("при x₂ =")} ${fmt(worst.x2,4)} ↓</button>` : ""}
+      ${worst ? `<button class="btn worst-point" type="button">${translate("Максимальное |Δ| ·")} ${fmt(worst.abs,digits+1)} ${unit} ${translate("при x₂ =")} ${fmt(worst.x2,4)}</button>` : ""}
       ${chartCard("single", chartTabs(data.rows))}
       <section class="card card--flush">
         <div class="card__head"><h2>${translate("Сравнение с экспериментом")}</h2><span class="faint small">${m.n ?? "—"} ${translate("точек")}</span></div>
@@ -234,27 +291,78 @@ function singleView(container, data, {unit, digits, factor}) {
       </section>
     </div>`;
   const rows = [...container.querySelectorAll("tbody tr:not(.is-boundary)")];
+  const card = container.querySelector(".chart-panel");
+  card.querySelector(".chart-tools").insertAdjacentHTML("afterend", `
+    <div class="point-tools measurement" data-point-info hidden>
+      <span role="status"></span>
+      <button class="btn btn--sm" type="button" data-show-row>${translate("К строке")}</button>
+      <button class="btn btn--sm btn--ghost" type="button" data-clear-point>${translate("Снять выделение")}</button>
+    </div>`);
+  const info = card.querySelector("[data-point-info]");
+  const view = compositionView(container);
   function highlight(index) {
-    rows.forEach((row,i) => row.classList.toggle("active-point", i === index));
+    rows.forEach((row,i) => {
+      row.classList.toggle("active-point", i === index);
+      row.querySelector("[data-pick-point]")?.setAttribute("aria-pressed", i === index);
+    });
+    selectMeasurement(container, index);
+    const r = measured[index];
+    info.hidden = !r;
+    info.querySelector("span").textContent = r ?
+      `x₂ = ${fmt(r.x2, 4)} · ${translate("Эксперимент")} ${fmt(r.gexp, digits)} · ${translate("Модель")} ${fmt(r.gmod, digits)} · |Δ| ${fmt(r.abs, digits + 1)} ${unit}` : "";
   }
+  info.querySelector("[data-clear-point]").onclick = () => highlight(null);
+  info.querySelector("[data-show-row]").onclick = async () => {
+    if (document.fullscreenElement === card) await document.exitFullscreen();
+    rows[view.point]?.scrollIntoView({block:"center"});
+    rows[view.point]?.querySelector("button")?.focus({preventScroll:true});
+  };
+  function locate(index) {
+    if (card.querySelector("#single-panel-fit").hidden) card.querySelector("#single-tab-fit").click();
+    highlight(index);
+    const plot = card.querySelector('[data-chart="fit"]');
+    const changes = {};
+    for (const [axis, value] of [["xaxis", measured[index].x2], ["yaxis", measured[index].gexp]]) {
+      const range = plot.layout?.[axis]?.range;
+      if (!range || !Number.isFinite(value)) continue;
+      const [left, right] = range;
+      if (value < Math.min(left, right) || value > Math.max(left, right)) {
+        const half = (right - left) / 2;
+        changes[axis + ".range"] = [value - half, value + half];
+      }
+    }
+    if (Object.keys(changes).length) window.Plotly.relayout(plot, changes);
+    card.scrollIntoView({block:"center"});
+    info.querySelector("[data-show-row]").focus({preventScroll:true});
+  }
+  rows.forEach((row, i) => {
+    row.querySelector("[data-pick-point]")?.addEventListener("click", () => locate(i));
+  });
   if (worst) container.querySelector(".worst-point").onclick = () => {
     const index = measured.indexOf(worst);
-    highlight(index);
-    rows[index]?.scrollIntoView({block:"center"});
+    if (desktop.matches && window.Plotly?.react && !card.querySelector(".chart-failed")) locate(index);
+    else { highlight(index); rows[index]?.scrollIntoView({block:"center"}); }
   };
+  if (view.point != null) highlight(view.point);
   const runs = [data];
-  setupTabs(container, {
-    fit: (el) => {
-      fitChart(el, runs, data.rows);
-      el.on?.("plotly_click", ({points}) => {
-        const point = points[0];
-        if (point.data.name === translate("Эксперимент")) {
-          highlight(point.pointNumber);
-          rows[point.pointNumber]?.scrollIntoView({block:"center"});
+  function interactive(render) {
+    return el => {
+      const firstDraw = !el.data;
+      render(el);
+      if (firstDraw) el.on?.("plotly_click", ({points}) => {
+        const index = points[0]?.customdata;
+        if (Number.isInteger(index)) {
+          highlight(index);
+          if (!desktop.matches) {
+            rows[index]?.scrollIntoView({block:"center"});
+          }
         }
       });
-    },
-    residuals: (el) => residualChart(el, runs),
+    };
+  }
+  setupTabs(container, {
+    fit: interactive(el => fitChart(el, runs, data.rows)),
+    residuals: interactive(el => residualChart(el, runs)),
     convergence: (el) => convergenceChart(el, runs),
   });
 }
@@ -290,6 +398,7 @@ function comparisonView(container, data, units) {
             <option value="mean_abs">${translate("Средняя абсолютная ошибка,")} ${unit}</option>
           </select>
           <button type="button" class="btn" data-reset>${translate("Показать все")}</button>
+          <label class="line-style"><input type="checkbox" data-solid-lines> ${translate("Сплошные линии")}</label>
         </div>
         <div class="method-bars">${runs.map((r,i)=>`
           <button type="button" aria-pressed="true" style="--run:${methodSwatch(r.method)}">
@@ -337,6 +446,13 @@ function comparisonView(container, data, units) {
     difference: el => differenceChart(el, selected(), runs[base.value], unit),
   });
   base.onchange = refresh;
+  const lines = container.querySelector("[data-solid-lines]");
+  const view = compositionView(container);
+  lines.checked = Boolean(view.solid);
+  lines.onchange = () => {
+    view.solid = lines.checked;
+    refresh();
+  };
   buttons.forEach(b => b.onclick = () => {
     const visible = b.getAttribute("aria-pressed") === "true";
     if (visible && selected().length === 1) return;

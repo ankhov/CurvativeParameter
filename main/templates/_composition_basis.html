@@ -1,0 +1,10 @@
+<div class="composition-basis">
+  <label class="label" for="composition-basis">{% ui 'Первый столбец' %}</label>
+  <select id="composition-basis" class="select" name="basis" aria-describedby="basis-note">
+    <option value="auto">{% ui 'Авто · без заголовка x₂' %}</option>
+    <option value="x2" {% if request.POST.basis == 'x2' %}selected{% endif %}>x₂ · {% ui 'Компонент 2' %}</option>
+    <option value="x1" {% if request.POST.basis == 'x1' %}selected{% endif %}>x₁ · {% ui 'Компонент 1' %}</option>
+  </select>
+  <span class="hint" id="basis-note">{% ui 'Для x₁ пересчитаем x₂ = 1 − x₁. Графики и результаты — по x₂.' %}</span>
+  <span class="hint" id="import-notice" role="status" hidden></span>
+</div>

@@ -25,7 +25,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 
-from . import fit_analytics, thermo
+from . import fit_analytics, home_example, thermo
 from .errors import error_response
 from .forms import (
     MAX_POINTS, MIN_POINTS, DatasetForm, DecimalInput, EvaluateForm, IsothermForm, PressureCheckForm,
@@ -33,6 +33,7 @@ from .forms import (
 )
 from .models import CalculationResult, Point, ReferenceEntry, Table
 from .report import export_report
+from .projects import pin
 from .templatetags.interface import ui
 from .security import api_login_required, limited_calculation
 
@@ -114,7 +115,8 @@ def json_error(message, status=400):
 # ---------- страницы ----------
 
 def home(request):
-    context = {"reference_systems": ReferenceEntry.objects.values("system").distinct().count(),
+    context = {"example": home_example.example(),
+               "reference_systems": ReferenceEntry.objects.values("system").distinct().count(),
                "reference": ReferenceEntry.objects.aggregate(n=Count("id"), t_min=Min("temperature"),
                                                              t_max=Max("temperature")),
                "methods": METHOD_CHOICES}
@@ -180,7 +182,8 @@ def api_crosscheck(request):
             return json_error("Введите конечные значения A₁₂ и A₂₁.")
     else:
         try:
-            points = parse_points(request.POST.get("points", ""), pressure=mode == "pressure")
+            points = parse_points(request.POST.get("points", ""), pressure=mode == "pressure",
+                                  basis=request.POST.get("basis", "x2"))
         except forms.ValidationError as exc:
             return json_error(" ".join(exc.messages))
         x, y = np.array(points).T
@@ -353,12 +356,16 @@ def compare_isotherms(request, pk):
                         enthalpy = thermo.interval_enthalpy(*series, compositions)
                     if np.isfinite(enthalpy).all():
                         context["enthalpy_rows"] = list(zip(compositions, enthalpy))
+    if request.method == "POST" and context.get("series"):
+        return pin(request, first, second)
     return render(request, "datasets/compare.html", context)
 
 
 @login_required
 def dataset_detail(request, pk):
     table = get_visible_table(request.user, pk)
+    if request.method == "POST":
+        return pin(request, table)
     results = table.results.filter(user=request.user).defer("history", "table_data")[:20]
     return render(request, "datasets/detail.html", {
         "table": table, "points": table.points.all(), "results": results,
@@ -411,12 +418,21 @@ def calculate(request):
     })
 
 
+HISTORY_STATUSES = {
+    "met": ("Критерий выполнен", True),
+    "limit": ("Лимит итераций", False),
+    "unknown": ("Статус не сохранён", None),
+}
+
+
 def history_params(request):
-    allowed = {"q", "kind", "method", "temperature", "order", "page"}
+    allowed = {"q", "kind", "method", "temperature", "order", "page", "status"}
     params = QueryDict(mutable=True)
     for key, value in request.GET.items():
         if key in allowed and value.strip():
             params[key] = value.strip()[:200]
+    if "status" in params and params["status"] not in HISTORY_STATUSES:
+        del params["status"]
     return params
 
 
@@ -456,6 +472,9 @@ def result_list(request):
         results = results.filter(metrics__has_key="pressure") if kind == "pressure" else results.exclude(metrics__has_key="pressure")
     if method:
         results = results.filter(method=method)
+    status = params.get("status")
+    if status:
+        results = results.filter(converged=HISTORY_STATUSES[status][1])
     if params.get("order") == "old":
         results = results.order_by("created_at", "pk")
     page = Paginator(results, 20).get_page(params.get("page"))
@@ -464,14 +483,54 @@ def result_list(request):
     return render(request, "results/list.html", {
         "results": page, "methods": METHOD_CHOICES + [("all", "Сравнение")],
         "method": method, "q": query, "kind": kind, "temperature": temperature,
-        "temperature_error": temperature_error, "filtered": bool(method or query or kind or temperature),
+        "status": status, "statuses": HISTORY_STATUSES,
+        "temperature_error": temperature_error, "filtered": bool(method or query or kind or temperature or status),
         "history_params": params, "history_suffix": history_suffix(params),
+    })
+
+
+@login_required
+def compare_results(request):
+    keys = request.GET.getlist("run")
+    if not 2 <= len(keys) <= 5 or len(set(keys)) != len(keys) or any(
+            not re.fullmatch(r"[1-9][0-9]{0,17}", key) for key in keys):
+        return error_response(request, 400, "Выберите от 2 до 5 разных расчётов.")
+    saved = (CalculationResult.objects.filter(user=request.user).select_related("table")
+             .defer("history").in_bulk(map(int, keys)))
+    if len(saved) != len(keys):
+        raise Http404
+    runs = [saved[int(key)] for key in keys]
+    pressure = bool(runs[0].metrics.get("pressure"))
+    series = []
+    for run in runs:
+        if run.method == "all" or bool(run.metrics.get("pressure")) != pressure:
+            return error_response(request, 400, "Выберите одиночные расчёты одной величины.")
+        conditions = run.metrics.get("pressure") or run.metrics.get("energy")
+        if not conditions:
+            if not run.table:
+                return error_response(request, 400, "Для расчёта не сохранилась температура.")
+            conditions = {"temperature": run.table.temperature}
+        run.temperature = conditions["temperature"]
+        points = [row for row in run.table_data if not row.get("boundary")]
+        series.append({
+            "id": run.pk, "temperature": run.temperature,
+            "curve": thermo.model_curve(run.param_a, run.param_b, **conditions),
+            "x": [row["x2"] for row in points], "y": [row["gexp"] for row in points],
+        })
+    if request.method == "POST":
+        return pin(request, *runs)
+    return render(request, "results/compare.html", {
+        "runs": runs, "series": series, "quantity": "P" if pressure else "Gᴱ",
+        "unit": ui("кПа" if pressure else "Дж/моль"),
+        "history_suffix": history_suffix(history_params(request)),
     })
 
 
 @login_required
 def result_detail(request, pk):
     res = get_object_or_404(CalculationResult.objects.select_related("table"), pk=pk, user=request.user)
+    if request.method == "POST":
+        return pin(request, res)
     return render(request, "results/detail.html", {
         "result": res, "result_json": result_payload(res), "history_suffix": history_suffix(history_params(request)),
     })
@@ -495,7 +554,14 @@ def result_export(request, pk):
         if kind in {"zip", "docx"}:
             if not payload["dataset"]:
                 raise Http404
-            return export_report(payload, kind, result_csv(res).content, request.GET.get("lang", "ru"))
+            sections = request.GET.getlist("section") if "custom" in request.GET else ["chart", "measurements"]
+            digits = request.GET.get("digits", "7")
+            return export_report(
+                payload, kind, result_csv(res).content, request.GET.get("lang", "ru"),
+                chart="chart" in sections, measurements="measurements" in sections,
+                compact=request.GET.get("layout") == "compact",
+                digits=int(digits) if digits in {"4", "5", "6", "7", "8"} else 7,
+            )
         return JsonResponse(payload, headers={"Content-Disposition": f'attachment; filename="result-{pk}.json"'})
     return result_csv(res)
 
@@ -551,7 +617,7 @@ def reference_points():
     return json.loads((Path(__file__).parent / "data/reference_points.json").read_text(encoding="utf-8"))
 
 
-EXAMPLE_SYSTEM = "1-Chlorobutane(1) + Ethanol(2)"
+EXAMPLE_SYSTEM = home_example.SYSTEM
 
 
 @never_cache
@@ -563,7 +629,7 @@ def quick_fit(request):
         return render(request, "quick_fit.html", {"form": IsothermForm(), "fit_action": fit_analytics.form_token(request, "own")})
     series = request.GET.get("series")
     if series is None:
-        system, temperature = EXAMPLE_SYSTEM, 278.15
+        system, temperature = EXAMPLE_SYSTEM, home_example.TEMPERATURE
     else:
         if not series.isascii() or not series.isdecimal() or len(series) > 18:
             raise Http404
@@ -617,7 +683,8 @@ def quick_fit_result(request, form, system, temperature, points, from_reference=
                                          "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)},
                                         salt="main.pressure-check"),
         "a12": a12, "a21": a21, "metrics": metrics, "worst": max(measured, key=lambda r: r["abs"]),
-        "plot": {"rows": measured, "curve": thermo.model_curve(a12, a21, temperature)},
+        "plot": {"rows": measured, "curve": thermo.model_curve(a12, a21, temperature),
+                 "rt": thermo.R * temperature, "a12": a12, "a21": a21},
         "fit_action": fit_analytics.form_token(request, "example" if from_reference else None),
         "from_reference": from_reference, "martinez": from_reference and system == EXAMPLE_SYSTEM,
     })
@@ -690,6 +757,9 @@ def search_index(request):
         add("Разделы", "plus", "Создать набор", "dataset_create", keywords="загрузить добавить")
         add("Разделы", "history", "История расчётов", "result_list")
         add("Разделы", "profile", "Мои данные", "account_data", keywords="профиль аккаунт")
+        add("Разделы", "data", "Проекты", "projects", keywords="workspace проекты")
+        for pk, name in request.user.projects.values_list("pk", "name"):
+            add("Проекты", "data", name, "project_detail", pk=pk)
         tables = Table.objects.filter(owner=request.user).values_list("pk", "title", "solution", "temperature")
         for pk, title, solution, temp in tables:
             add("Мои наборы", "data", f"{title or solution} · {temp:g} K", "dataset_detail",
@@ -810,6 +880,17 @@ def replay_calculation(saved, request_hash, dataset):
 
 @api_login_required
 @require_POST
+def api_recover(request):
+    try:
+        key = UUID(request.POST.get("recovery_id", ""))
+    except ValueError:
+        return json_error("Неверный идентификатор расчёта.")
+    pk = CalculationResult.objects.filter(user=request.user, request_id=key).values_list("pk", flat=True).first()
+    return JsonResponse({"result_id": pk})
+
+
+@api_login_required
+@require_POST
 @limited_calculation
 def api_calculate(request):
     if request.POST.get("owner_id", str(request.user.pk)) != str(request.user.pk):
@@ -832,7 +913,7 @@ def api_calculate(request):
     elif pressure and not pk:
         try:
             t, p1, p2 = pressure_conditions(request.POST)
-            points = parse_points(request.POST.get("points", ""), pressure=True)
+            points = parse_points(request.POST.get("points", ""), pressure=True, basis=request.POST.get("basis", "x2"))
             x, g = zip(*points)
             validate_pressure_fit(x)
         except forms.ValidationError as exc:

@@ -1,0 +1,21 @@
+<button class="btn" type="button" popovertarget="project-picker">{% include "_icon.html" with name="plus" %} {% ui "В проект" %}</button>
+<div id="project-picker" popover aria-labelledby="project-heading">
+  <div class="row">
+    <h2 id="project-heading">{% ui "Добавить в проект" %}</h2>
+    <button class="btn btn--sm" type="button" popovertarget="project-picker" popovertargetaction="hide">{% ui "Закрыть" %}</button>
+  </div>
+  {% with projects=user.projects.all %}
+    {% if projects %}
+    <form method="post">{% csrf_token %}
+      <select class="select" name="project" aria-label="{% ui 'Проекты' %}" required>
+        {% for project in projects %}<option value="{{ project.pk }}">{{ project.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn--primary">{% ui "Добавить" %}</button>
+    </form>
+    {% endif %}
+    <form method="post">{% csrf_token %}
+      <input name="name" class="input" maxlength="100" required placeholder="{% ui 'Название нового проекта' %}" aria-label="{% ui 'Название нового проекта' %}">
+      <button class="btn{% if not projects %} btn--primary{% endif %}">{% ui "Создать" %}</button>
+    </form>
+  {% endwith %}
+</div>

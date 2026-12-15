@@ -30,6 +30,17 @@ main:has(.error-page) { display: grid; align-items: center; padding-block: 32px;
 .error-copy h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
 .error-copy p { margin: 18px 0 28px; color: var(--text-2); font-size: 17px; line-height: 1.6; text-wrap: pretty; }
 .error-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (min-width: 961px) and (pointer: fine) {
+  .error-page { gap: clamp(48px, 6vw, 84px); }
+  .error-copy { border-left: 1px solid var(--border); padding: 24px 0 24px 40px; }
+  .error-copy h1 { font-size: clamp(28px, 3vw, 40px); }
+  .error-copy p { font-size: 16px; margin: 14px 0 24px; }
+  .error-actions { gap: 8px; }
+}
+@media (min-width: 961px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .error-figure svg > path:first-of-type { animation: draw-curve .65s ease-out; }
+  @keyframes draw-curve { from { stroke-dasharray: 480; stroke-dashoffset: 480; } to { stroke-dasharray: 480; stroke-dashoffset: 0; } }
+}
 @media (max-width: 760px) {
   .error-page { grid-template-columns: minmax(0, 440px); gap: 20px; text-align: center; }
   .error-figure { width: min(100%, 310px); justify-self: center; font-size: min(29vw, 102px); padding-block: 4% 0; }

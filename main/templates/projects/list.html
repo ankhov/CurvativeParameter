@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{% ui "Проекты" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% ui "Проекты" %}</h1>
+    <p class="lead">{% ui "Объединяйте наборы, расчёты и сравнения по темам исследования." %}</p>
+  </div>
+  <form class="project-name" method="post">{% csrf_token %}
+    <input class="input" name="name" maxlength="100" required aria-label="{% ui 'Название нового проекта' %}" placeholder="{% ui 'Название нового проекта' %}">
+    <button class="btn btn--primary">{% ui "Создать" %}</button>
+  </form>
+</div>
+<div class="card">
+  {% for project in projects %}
+    <a class="project-entry" href="{% url 'project_detail' project.pk %}">
+      <strong>{{ project.name }}</strong>
+      <span>{% ui "Наборы данных" %} · {{ project.datasets_count }}</span>
+      <span>{% ui "Расчёты" %} · {{ project.results_count }}</span>
+      <span>{% ui "Сравнения" %} · {{ project.comparisons_count }}</span>
+    </a>
+  {% empty %}
+    <p class="card__body">{% ui "Создайте проект здесь или нажмите «В проект» на странице набора, расчёта или сравнения." %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

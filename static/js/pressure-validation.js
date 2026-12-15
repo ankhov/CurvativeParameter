@@ -1,5 +1,5 @@
 import { translate } from "./locale.js";
-import { draw } from "./charts.js?v=9";
+import { draw } from "./charts.js?v=13";
 
 const d = JSON.parse(document.querySelector("#pressure-validation-data").textContent);
 const chart = document.querySelector("#pressure-validation-chart");

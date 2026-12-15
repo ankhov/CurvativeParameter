@@ -57,6 +57,7 @@
       <div class="alert toast {% if message.tags == 'error' %}alert--error{% else %}alert--success{% endif %}">
         {% if message.tags == 'error' %}{% include "_icon.html" with name="alert" %}{% else %}{% include "_icon.html" with name="check" %}{% endif %}
         <div class="alert__body">{{ message|ui }}</div>
+        <button type="button" class="toast-close" aria-label="{% ui 'Закрыть' %}">×</button>
       </div>
     {% endfor %}
   </div>
@@ -65,7 +66,7 @@
   <script type="module" src="{% static 'js/app.js' %}"></script>
   <script type="module" src="{% static 'js/navigation.js' %}"></script>
   {% block scripts %}{% endblock %}
-  {% if request.resolver_match.url_name in 'calculate dataset_create quick_fit' %}
+  {% if request.resolver_match.url_name in 'calculate dataset_create quick_fit pressure_check' %}
   <script type="module" src="{% static 'js/point-editor.js' %}"></script>
   {% endif %}
 </body>

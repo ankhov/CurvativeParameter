@@ -1,15 +1,40 @@
 import { translate } from "./locale.js?v=2";
 import { pending } from "./pending.js";
-import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=11";
+import { esc, postForm, renderCompare, renderSingle } from "./result-view.js?v=14";
 
-import { validate } from "./points.js?v=2";
-import { pointsChart } from "./charts.js?v=9";
+import { validate } from "./points.js?v=5";
+import { pointsChart } from "./charts.js?v=13";
 
 const form = document.getElementById("calc-form");
 const languageNext = document.querySelector(".language-switch [name=next]");
 const originalNext = languageNext?.value;
 const output = document.getElementById("calc-output");
 const submit = document.getElementById("calc-submit");
+const recovered = document.getElementById("recovered-run");
+const recoveryKey = "pending-fit:" + document.body.dataset.owner + ":" + form.elements.mode.value;
+
+function rememberRun(id) {
+  try {
+    if (id) sessionStorage.setItem(recoveryKey, id);
+    else sessionStorage.removeItem(recoveryKey);
+  } catch { /* The form also works with browser storage disabled. */ }
+}
+
+async function recoverRun() {
+  try {
+    const id = sessionStorage.getItem(recoveryKey);
+    if (!id) return;
+    const body = new FormData();
+    body.set("recovery_id", id);
+    body.set("csrfmiddlewaretoken", form.elements.csrfmiddlewaretoken.value);
+    const data = await postForm(recovered.dataset.url, body);
+    if (!data.result_id || sessionStorage.getItem(recoveryKey) !== id) return;
+    const link = recovered.querySelector("a");
+    link.href = new URL(data.result_id + "/", link.href);
+    link.addEventListener("click", () => rememberRun(null), { once: true });
+    recovered.hidden = false;
+  } catch { /* Keep the key for another check when the connection returns. */ }
+}
 
 const manual = document.getElementById("manual-data");
 const save = document.getElementById("save-dataset");
@@ -23,11 +48,9 @@ function selectSource() {
   info.textContent = option?.dataset.info || "";
   detail.hidden = !select.value;
   if (select.value) detail.href = option.dataset.url;
-  preview();
-
+  return preview();
 }
 select.addEventListener("change", selectSource);
-window.addEventListener("pageshow", event => { if (!event.persisted) selectSource(); });
 let generation = 0;
 let timer;
 const pressure = form.elements.mode.value === "pressure";
@@ -39,7 +62,7 @@ async function preview() {
   if (url) {
     output.innerHTML = `<p class="hint">${translate("Загрузка точек…")}</p>`;
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout?.(15000) });
       if (!response.ok) throw Error();
       const data = await response.json();
       points = data.x.map((x,i) => [x, data.g[i]]);
@@ -48,7 +71,7 @@ async function preview() {
       return;
     }
   } else {
-    ({points, issues} = validate(form.elements.points.value, pressure));
+    ({points, issues} = validate(form.elements.points.value, pressure, {basis: form.elements.basis.value}));
   }
   if (token !== generation) return;
   points.sort((a,b) => a[0] - b[0]);
@@ -63,7 +86,9 @@ async function preview() {
     const fields = form.elements;
     fields.temperature.value ||= "298.15";
     if (pressure) { fields.p1.value ||= "5"; fields.p2.value ||= "2"; }
-    fields.points.value = pressure ? "0.2;4.4322\n0.5;3.712\n0.8;2.7858" : "0.2;320\n0.5;500\n0.8;320";
+    const x = fields.basis.value === "x1" ? ["0.8", "0.5", "0.2"] : ["0.2", "0.5", "0.8"];
+    const values = pressure ? [4.4322, 3.712, 2.7858] : [320, 500, 320];
+    fields.points.value = x.map((value, i) => value + ";" + values[i]).join("\n");
     fields.points.dispatchEvent(new Event("input", {bubbles:true}));
   };
   else output.querySelector("button")?.remove();
@@ -75,7 +100,15 @@ if (replay) {
     if (value !== "") form.elements[key].value = value;
   }
 }
-selectSource();
+// Wait for the browser to restore form values before fetching the initial series.
+window.addEventListener("pageshow", async () => {
+  if (generation) return;
+  try {
+    await selectSource();
+  } finally {
+    if (!requestId) await recoverRun();
+  }
+}, { once: true });
 
 let revision = 0;
 let requestId;
@@ -92,6 +125,7 @@ form.addEventListener("input", event => {
 function setBusy(busy) {
   save.disabled = busy;
   submit.disabled = busy;
+  submit.setAttribute("aria-busy", String(busy));
   submit.querySelector("span").textContent = busy ? translate("Выполняется…") : translate("Рассчитать");
 }
 
@@ -116,6 +150,8 @@ form.addEventListener("submit", async (e) => {
   requestId ??= crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, "0")).join("");
   body.set("request_id", requestId);
+  recovered.hidden = true;
+  rememberRun(requestId);
   body.set("owner_id", document.body.dataset.owner);
   clearTimeout(timer);
   generation++;
@@ -130,6 +166,7 @@ form.addEventListener("submit", async (e) => {
   const revealTimer = setTimeout(reveal, 220);
   try {
     const data = await postForm(form.action, body);
+    rememberRun(null);
     if (current !== revision) {
       output.innerHTML = `<div class="alert alert--info">${translate("Данные изменены. Запустите расчёт заново.")}
         ${data.result_id ? `<a href="/results/${data.result_id}/">${translate("Открыть предыдущий результат")}</a>` : ""}</div>`;
@@ -147,6 +184,7 @@ form.addEventListener("submit", async (e) => {
       output.prepend(edit);
     }
   } catch (err) {
+    if (err.status === 400 || err.status === 409) rememberRun(null);
     if (err.status === 409) requestId = null;
     if (current === revision) showError(err.message);
     else output.replaceChildren();

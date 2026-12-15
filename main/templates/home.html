@@ -3,29 +3,38 @@
 {% block title %}{% ui 'Подбор параметров Маргулеса по изотерме' %}{% endblock %}
 {% block head %}
 {% include "_public_meta.html" with title="Подбор параметров Маргулеса по изотерме" description="Введите температуру и экспериментальные точки избыточной энергии Гиббса. Получите параметры Маргулеса, график остатков и CSV без регистрации." %}
-<link rel="stylesheet" href="{% static 'css/home.css' %}">{% endblock %}
+<link rel="stylesheet" href="{% static 'css/home.css' %}">
+<link rel="stylesheet" href="{% static 'css/story.css' %}">{% endblock %}
 {% block content %}
 <section class="workbench">
   <div class="workbench__intro">
     <h1>{% ui 'Параметры Маргулеса' %}<br>{% ui 'по вашей изотерме' %}</h1>
-    <p>{% ui 'Загрузите данные и получите коэффициенты модели, график и оценку погрешности.' %}</p>
+    <p>{% ui 'От экспериментальных точек до графика для публикации. Подберите коэффициенты модели и проверьте точность на своих данных.' %}</p>
     <div class="home-actions">
       {% if user.is_authenticated %}
         <a class="btn" href="{% url 'calculate' %}">{% ui 'Перейти к расчёту' %}</a>
-        <a class="home-secondary" href="{% url 'dataset_create' %}">{% ui 'Добавить данные' %}</a>
       {% else %}
         <a class="btn" href="{% url 'quick_fit' %}?new=1">{% ui 'Начать расчёт' %} <span aria-hidden="true">↗</span></a>
-        <a class="home-secondary" href="{% url 'quick_fit' %}">{% ui 'Открыть пример' %}</a>
       {% endif %}
+      <a class="home-secondary" href="#measurements">{% ui 'Изучить возможности' %} <span aria-hidden="true">↓</span></a>
     </div>
   </div>
   <div class="liquid">
-    <canvas aria-hidden="true"></canvas>
+    <div class="liquid-volume"><canvas aria-hidden="true"></canvas></div>
     <button type="button" hidden aria-label="{% ui 'Приостановить анимацию' %}"></button>
   </div>
+  <div class="hero-links">
+    {% if user.is_authenticated %}
+      <a href="{% url 'dataset_create' %}">{% ui 'Добавить данные' %} ↗</a>
+      {% if recent_results %}<a href="#recent">{% ui 'Последние расчёты' %} ↓</a>{% endif %}
+    {% else %}
+      <a href="{% url 'quick_fit' %}">{% ui 'Открыть пример' %} ↗</a>
+    {% endif %}
+  </div>
 </section>
+{% include "_home_story.html" %}
 {% if user.is_authenticated and recent_results %}
-  <div class="section-title"><h2>{% ui 'Последние расчёты' %}</h2><a href="{% url 'result_list' %}">{% ui 'Вся история →' %}</a></div>
+  <div class="section-title" id="recent"><h2>{% ui 'Последние расчёты' %}</h2><a href="{% url 'result_list' %}">{% ui 'Вся история →' %}</a></div>
   <div class="card">
     {% for r in recent_results %}
       <a class="desk-record" href="{% url 'result_detail' r.pk %}">
@@ -49,4 +58,7 @@
   <a class="btn" href="{% url 'reference' %}">{% ui 'Перейти в справочник' %}</a>
 </section>
 {% endblock %}
-{% block scripts %}<script type="module" src="{% static 'js/home.js' %}"></script>{% endblock %}
+{% block scripts %}
+<script type="module" src="{% static 'js/home.js' %}"></script>
+<script type="module" src="{% static 'js/story.js' %}"></script>
+{% endblock %}

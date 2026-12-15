@@ -14,6 +14,7 @@
     <p>{% ui 'Используйте независимую серию при' %} {{ model.temperature }} {% ui 'K с тем же порядком компонентов. x₂ — мольная доля второго компонента в жидкости.' %}</p>
     {% if form.non_field_errors %}<div class="alert alert--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}
+      {% if field.name == "points" %}{% include "_composition_basis.html" %}{% endif %}
       <div class="field">
         <label class="label" for="{{ field.id_for_label }}">{{ field.label|ui }}</label>
         {{ field }}
@@ -25,8 +26,9 @@
     <button class="btn btn--primary btn--block" type="submit">{% ui 'Сравнить прогноз с измерениями' %}</button>
   </div>
 </form>
-<section class="card" id="prediction"><div class="card__body stack">
-<h2>{% ui 'Прогноз и эксперимент' %}</h2>
+<section class="card" id="prediction">
+<div class="card__head"><h2>{% ui 'Прогноз и эксперимент' %}</h2></div>
+<div class="card__body stack">
 <p>{% ui 'Модифицированный закон Рауля предполагает однородную жидкость и идеальный пар. Расхождение может зависеть как от модели, так и от точности исходных давлений насыщения.' %}</p>
 {% if plot %}
 <p><strong>{% ui 'RMSE давления:' %} {{ rmse|floatformat:"-5" }} {% ui 'кПа' %}</strong> {% ui '· Измерений:' %} {{ rows|length }}.</p>

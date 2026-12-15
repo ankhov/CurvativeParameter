@@ -16,6 +16,10 @@
   <a class="tab" href="{% url 'calculate' %}" {% if not pressure_fit %}aria-current="page"{% endif %}>{% ui 'По энергии Gᴱ' %}</a>
   <a class="tab" href="{% url 'calculate' %}?mode=pressure" {% if pressure_fit %}aria-current="page"{% endif %}>{% ui 'По давлению P' %}</a>
 </nav>
+<div id="recovered-run" class="alert alert--info" role="status" hidden data-url="{% url 'api_recover' %}">
+  {% ui 'Предыдущий расчёт сохранён.' %}
+  <a href="{% url 'result_list' %}">{% ui 'Открыть предыдущий результат' %}</a>
+</div>
 <div class="grid grid--sidebar">
   <form id="calc-form" class="card sticky" method="post" action="{% url 'api_calculate' %}" novalidate>
     {% csrf_token %}
@@ -43,11 +47,12 @@
           <label class="field">{% ui 'Температура, K' %}
             <input class="input" name="temperature" inputmode="decimal" required placeholder="298,15">
           </label>
-          <label class="field">{% ui 'Точки x₂ и Gᴱ, Дж/моль' %}
+          {% include "_composition_basis.html" %}
+          <label class="field">{% ui 'Состав и Gᴱ, Дж/моль' %}
             <textarea class="textarea" name="points" rows="6" placeholder="x2;GE&#10;0.2;320&#10;0.5;500&#10;0.8;320" required aria-describedby="energy-format"></textarea>
           </label>
           {% include "_point_tools.html" %}
-          <p class="hint" id="energy-format">{% ui 'Введите от 2 до 500 строк. Укажите долю второго компонента и энергию через точку с запятой или табуляцию. Значения x₂ должны быть разными и строго между 0 и 1.' %}</p>
+          <p class="hint" id="energy-format">{% ui 'Введите 2–500 точек. Мольные доли должны быть разными и строго между 0 и 1.' %}</p>
         {% endif %}
         <details>
           <summary>{% ui 'Сохранить как набор' %}</summary>

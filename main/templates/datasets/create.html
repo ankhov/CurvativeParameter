@@ -11,7 +11,7 @@
     {% if pressure %}
     <p class="lead">{% ui 'Одна изотерма давления. Укажите компоненты в порядке 1 + 2. Доля x₂ относится ко второму компоненту.' %}</p>
     {% else %}
-    <p class="lead">{% ui 'Одна изотерма: температура и экспериментальные точки «x' %}<sub>2</sub>; G<sup>E</sup>{% ui '». Граничные точки x' %}<sub>2</sub> {% ui '= 0 и 1 добавлять не нужно — модель учитывает их сама.' %}</p>{% endif %}
+    <p class="lead">{% ui 'Введите 2–500 точек. Мольные доли должны быть разными и строго между 0 и 1.' %}</p>{% endif %}
   </div>
 </div>
 
@@ -57,12 +57,13 @@
         {% for e in form.p2.errors %}<span class="error-text">P₂⁰ · {{ e|ui }}</span>{% endfor %}
       </div>
       {% endif %}
+      {% include "_composition_basis.html" %}
       <div class="field" style="margin-top:16px">
-        <label class="label" for="id_points">{% if pressure %}{% ui 'Точки x₂ и P, кПа' %}{% else %}{% ui 'Экспериментальные точки' %}{% endif %}</label>
+        <label class="label" for="id_points">{% if pressure %}{% ui 'Состав и давление P, кПа' %}{% else %}{% ui 'Состав и Gᴱ, Дж/моль' %}{% endif %}</label>
         <textarea class="textarea" id="id_points" name="points" spellcheck="false" {% if form.points.errors %}aria-invalid="true"{% endif %}
                   placeholder="{% if pressure %}x2;P&#10;0.0697;6.041&#10;0.0960;6.083{% else %}# x2; GE, {% ui 'Дж/моль' %}&#10;0.0697; 407&#10;0.0960; 523&#10;0.1038; 554{% endif %}">{{ form.points.value|default:'' }}</textarea>
         {% include "_point_tools.html" %}
-        <span class="hint">{% ui 'Вставьте два столбца из Excel или введите по одной точке на строку. Разделитель — «;», табуляция, запятая или пробел. Можно начать с заголовка «' %}{% if pressure %}x2;P{% else %}x2;GE{% endif %}{% ui '». Строки с «#» считаются комментариями.' %}</span>
+        <span class="hint">{% ui 'Вставьте два столбца из Excel или введите по одной точке на строку. Разделитель — «;», табуляция, запятая или пробел. Можно начать с заголовка «' %}<span data-example-header>x2;{% if pressure %}P{% else %}GE{% endif %}</span>{% ui '». Строки с «#» считаются комментариями.' %}</span>
         {% if form.points.errors %}<div class="alert alert--error"><ul style="margin:0">{% for e in form.points.errors %}<li>{{ e|ui }}</li>{% endfor %}</ul></div>{% endif %}
       </div>
 

@@ -40,6 +40,7 @@
           <div class="profile-links">
             <strong>{{ user.username }}</strong>
             <a href="{% url 'account_data' %}">{% ui 'Мои данные' %}</a>
+            <a href="{% url 'projects' %}">{% ui 'Проекты' %}</a>
             <a href="{% url 'dataset_list' %}">{% ui 'Мои наборы' %}</a>
             <a href="{% url 'result_list' %}">{% ui 'История расчётов' %}</a>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">{% ui 'Выйти' %}</button></form>

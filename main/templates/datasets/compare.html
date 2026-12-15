@@ -30,7 +30,7 @@
   </div>
 </form>
 {% if series %}
-<section class="card" id="comparison-result"><div class="card__head"><h2>{% ui 'Gᴱ и параметры Маргулеса' %}</h2></div><div class="card__body stack">
+<section class="card" id="comparison-result"><div class="card__head"><h2>{% ui 'Gᴱ и параметры Маргулеса' %}</h2>{% include "projects/pin.html" %}</div><div class="card__body stack">
 {% if lower < upper %}<p>{% ui 'Общий диапазон измеренных составов:' %} {{ lower }} ≤ x₂ ≤ {{ upper }}{% ui '. На графике он выделен фоном.' %}</p>
 {% elif lower == upper %}<p>{% ui 'Диапазоны составов соприкасаются при x₂ =' %} {{ lower }}.</p>
 {% else %}<p>{% ui 'Диапазоны измеренных составов не пересекаются.' %}</p>{% endif %}
