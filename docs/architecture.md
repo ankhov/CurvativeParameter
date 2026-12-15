@@ -1,5 +1,7 @@
 # Application architecture
 
+**English** · [Русский](ru/architecture.md)
+
 ![Component diagram](media/architecture.png)
 
 ## Follow a calculation

@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [Русский](docs/ru/changelog.md)
+
 Changes are grouped by integration date. Git tags will identify published releases.
 
 ## Unreleased
