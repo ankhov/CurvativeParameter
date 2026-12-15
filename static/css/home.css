@@ -10,13 +10,18 @@ main { padding-top:0; }
   --text:white; --text-2:#ddd; --text-3:#aaa; --surface:black; --surface-3:#292929; --border:#404040;
   --surface-2:#222; --accent:white; --on-accent:black; --border-strong:#888;
 }
-main>.container { max-width:1600px; padding-inline:clamp(16px,5vw,80px); }
+main>.container, .footer > .container { max-width:1600px; padding-inline:clamp(16px,5vw,80px); }
+@media (min-width: 961px) {
+  .home-flow { grid-template-rows: auto 1fr; }
+  .home-flow article { display:grid; grid-row:span 2; grid-template-rows:subgrid; row-gap:10px; }
+  .home-flow article p { margin-top:0; }
+}
 .workbench {
   position:relative; isolation:isolate; display:flex; align-items:center;
   min-height:clamp(530px,calc(100svh - var(--header-h)),min(65vw,1000px));
-  background:black; color:white; box-shadow:0 0 0 100vmax black;
-  clip-path:inset(0 -100vmax);
+  color:white; z-index:1;
 }
+.workbench::before { content:""; position:absolute; inset:0; background:black; box-shadow:0 0 0 100vmax black; clip-path:inset(0 -100vmax); z-index:-1; }
 .workbench__intro { position:relative; z-index:1; padding-block:60px; }
 .workbench h1 { font-size:min(4.85vw,78px); font-weight:700; letter-spacing:-.055em; line-height:1.05; }
 .workbench__intro p { color:#bbb; margin:clamp(20px,2vw,32px) 0 clamp(28px,3.5vw,56px); font-size:clamp(18px,1.75vw,28px); max-width:32em; width:40vw; line-height:1.4; letter-spacing:-.018em; }
@@ -27,16 +32,26 @@ main>.container { max-width:1600px; padding-inline:clamp(16px,5vw,80px); }
 .home-actions .btn:hover { background:#ddd; }
 .home-secondary,.home-secondary:hover { color:white; text-decoration:underline; text-underline-offset:6px; text-decoration-thickness:1px; }
 .workbench :focus-visible { outline:2px solid white; outline-offset:4px; }
-.liquid { position:absolute; right:-5%; height:min(100%,60vw); width:62%; background:center / contain no-repeat url('../images/liquid.webp'); }
+.liquid { position:absolute; right:-5%; height:min(100%,60vw); width:62%; }
+.liquid-volume { position:absolute; inset:0; background:center / contain no-repeat url('../images/liquid.webp'); pointer-events:none; }
+.hero-links { position:absolute; bottom:4%; display:flex; gap:24px; align-items:center; min-height:40px; }
+.hero-links a { color:#ccc; font-size:14px; }
 .liquid canvas { width:100%; height:100%; display:block; }
 .liquid button { position:absolute; bottom:4%; right:8%; width:40px; height:40px; border-radius:50%; border:1px solid #555; background:#000b; cursor:pointer; }
 .liquid button::after { content:''; display:block; margin:auto; width:5px; height:13px; border-inline:2px solid #ddd; }
 .liquid button.paused::after { width:0; height:0; border:7px solid transparent; border-left:11px solid white; border-right:0; }
+@media(min-width:761px) and (max-width:960px) {
+  .home-actions { gap:16px; }
+  .home-actions a { font-size:14px; }
+  .home-actions .btn { padding-inline:1em; }
+  .liquid { width:58%; }
+}
 @media(max-width:900px) {
   .home-flow { grid-template-columns:1fr; }
   .workbench { min-height:60vw; }
 }
 @media(max-width:760px) {
+  .hero-links { position:static; margin:0 0 16px; gap:16px; }
   .workbench { flex-direction:column; align-items:stretch; }
   .workbench__intro { padding:42px 0 0; }
   .workbench h1 { font-size:8.1vw; }

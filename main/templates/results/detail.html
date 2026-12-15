@@ -11,6 +11,7 @@
     <p class="lead">{{ result.created_at|date:"d.m.Y, H:i" }}{% if not result.table and not result.metrics.pressure and not result.metrics.energy %} {% ui '· исходный набор удалён' %}{% endif %}</p>
   </div>
   <div class="row report-actions">
+    {% include "projects/pin.html" %}
     {% if result_json.dataset %}
       <a class="btn btn--primary" href="{% url 'calculate' %}?repeat={{ result.pk }}">
         {% include "_icon.html" with name="play" %} {% ui 'Повторить с этими точками' %}
@@ -27,11 +28,32 @@
   <summary>{% include "_icon.html" with name="download" %} {% ui 'Отчёт и исходные данные' %}</summary>
   <form method="get" action="{% url 'result_export' result.pk %}">
     {% if result_json.dataset %}
-      <select class="select" name="lang" aria-label="{% ui 'Язык отчёта' %}">
-        <option value="ru">{% ui 'Русский' %}</option>
-        <option value="en" {% if request.LANGUAGE_CODE == "en" %}selected{% endif %}>English</option>
-      </select>
-      <button class="btn" name="format" value="docx">{% ui 'Отчёт DOCX' %}</button>
+      <input type="hidden" name="custom" value="1">
+      <div class="report-settings">
+        <label class="field">{% ui 'Язык отчёта' %}
+          <select class="select" name="lang">
+            <option value="ru">{% ui 'Русский' %}</option>
+            <option value="en" {% if request.LANGUAGE_CODE == "en" %}selected{% endif %}>English</option>
+          </select>
+        </label>
+        <label class="field">{% ui 'Вёрстка' %}
+          <select class="select" name="layout">
+            <option value="standard">{% ui 'Стандартная' %}</option>
+            <option value="compact">{% ui 'Компактная' %}</option>
+          </select>
+        </label>
+        <label class="field">{% ui 'Значащие цифры A₁₂ и A₂₁' %}
+          <select class="select" name="digits">
+            {% for digit in "45678" %}<option value="{{ digit }}" {% if digit == "7" %}selected{% endif %}>{{ digit }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="row report-sections">
+        <label><input type="checkbox" name="section" value="chart" checked> {% ui 'График модели' %}</label>
+        <label><input type="checkbox" name="section" value="measurements" checked> {% ui 'Таблица измерений' %}</label>
+        <span class="hint">{% ui 'Настройки применяются к DOCX, в том числе внутри архива.' %}</span>
+      </div>
+      <button class="btn btn--primary" name="format" value="docx">{% ui 'Отчёт DOCX' %}</button>
       <button class="btn" name="format" value="zip">{% ui 'Архив · DOCX, CSV, JSON, LaTeX, Python' %}</button>
     {% endif %}
     <a class="btn" href="{% url 'result_export' result.pk %}?format=json">{% ui 'Скачать JSON' %}</a>

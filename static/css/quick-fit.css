@@ -12,21 +12,47 @@
 .fit-metrics dt { color: var(--text-2); font-size: .85rem; }
 .fit-metrics dd { font: 600 clamp(1.1rem,2vw,1.55rem) var(--font-mono); color: var(--accent); margin: .35rem 0 0; overflow-wrap: anywhere; }
 .fit-body { padding: 1rem clamp(.75rem,2vw,1.5rem); }
-.fit-toolbar { gap: 8px; }
-.fit-switch { display: inline-flex; margin-right: auto; gap: 2px; padding: 3px; border-radius: var(--radius-s); background: var(--surface-2); }
-.fit-switch button { font: 500 13px var(--font-sans); cursor: pointer; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); padding-inline: 12px; min-height: calc(var(--control) - 6px); }
-.fit-switch button[aria-pressed="true"] { color: var(--text); background: var(--surface); box-shadow: var(--shadow); }
+.fit-toolbar { gap: 8px; flex-wrap: wrap; }
+.fit-switch { margin-right: auto; }
+#fit-guide {
+  position: sticky; top: calc(var(--header-h) + 8px); z-index: 15;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  margin-bottom: 20px; padding: 16px 20px; box-shadow: var(--shadow-l);
+}
+#fit-guide .row { flex: none; gap: 8px; }
+#fit-guide p { margin-top: 4px; font-size: 14px; color: var(--text-2); max-width: 82ch; }
+.guide-target { outline: 2px solid var(--text); outline-offset: 3px; border-radius: var(--radius-s); }
+#fit-lab { background: var(--surface-2); border-radius: var(--radius-s); padding: 14px 16px; margin-block: 12px; }
+.lab-params { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px; }
+.lab-params label { display: grid; grid-template-columns: 1fr auto; font-weight: 600; }
+.lab-params output, #lab-error { font: 500 14px var(--font-mono); }
+.lab-params input { grid-column: 1/-1; width: 100%; height: 28px; margin: 4px 0; accent-color: var(--text); cursor: ew-resize; }
+#fit-lab .hint { margin-top: 6px; }
+@media(max-width:800px) {
+  #fit-guide { flex-wrap: wrap; gap: 10px; padding: 12px; }
+  #fit-guide .row { flex-wrap: wrap; flex: auto; }
+}
+.fit-input .composition-basis .hint { text-wrap: balance; }
 .fit-export { display: grid; grid-template-columns: 1fr 1.54fr 1.06fr; gap: 8px; align-items: stretch; }
-.fit-export .btn { padding-inline: 10px; }
 #transfer-note { margin-top: 10px; }
 .fit-output { container-type: inline-size; }
+@media (min-width: 961px) {
+  .fit-workspace { grid-template-columns: var(--sidebar-width) minmax(0,1fr); gap: 20px; }
+  .fit-header, .fit-body, .fit-metrics div { padding-inline: 20px; }
+  .fit-links { gap: 8px; font-size: 13px; }
+  .fit-toolbar { margin-bottom: 12px; }
+  .fit-table { margin-block: 16px; }
+  .fit-body > details:last-child { margin-bottom: 0; }
+}
 @container (max-width: 758px) {
   .fit-export { grid-template-columns: 1fr 1.5fr; }
   .fit-export #transfer-fit { grid-column: 1/-1; }
 }
-@container (max-width: 505px) {
+@container (max-width: 750px) {
   .fit-switch { width: 100%; }
   .fit-switch button, .fit-toolbar > button { flex: 1; }
+}
+@container (max-width: 505px) {
   .fit-export { grid-template-columns: 1fr; }
 }
 @media (scripting: enabled) {

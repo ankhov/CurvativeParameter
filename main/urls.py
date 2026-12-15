@@ -2,10 +2,12 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import views
+from . import projects, views
 from .forms import LoginForm
 
 urlpatterns = [
+    path("projects/", projects.projects, name="projects"),
+    path("projects/<int:pk>/", projects.project_detail, name="project_detail"),
     path("api/search/", views.search_index, name="search_index"),
     path("sitemap.xml", TemplateView.as_view(template_name="sitemap.xml", content_type="application/xml"), name="sitemap"),
     path("robots.txt", TemplateView.as_view(template_name="robots.txt", content_type="text/plain"), name="robots"),
@@ -30,6 +32,7 @@ urlpatterns = [
 
     path("calculate/", views.calculate, name="calculate"),
     path("results/", views.result_list, name="result_list"),
+    path("results/compare/", views.compare_results, name="compare_results"),
     path("results/<int:pk>/", views.result_detail, name="result_detail"),
     path("results/<int:pk>/delete/", views.result_delete, name="result_delete"),
     path("results/<int:pk>/export.csv", views.result_export, name="result_export"),
@@ -39,5 +42,6 @@ urlpatterns = [
 
     path("api/datasets/<int:pk>/preview/", views.dataset_preview, name="dataset_preview"),
     path("api/calculate/", views.api_calculate, name="api_calculate"),
+    path("api/recover/", views.api_recover, name="api_recover"),
     path("api/datasets/<int:pk>/evaluate/", views.api_evaluate, name="api_evaluate"),
 ]

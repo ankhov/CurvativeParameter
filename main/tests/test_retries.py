@@ -17,6 +17,17 @@ class CalculationRetryTests(TestCase):
         self.data = dict(mode="energy", temperature="298,15", method="gradient_step",
                          points="0.2;320\n0.5;500\n0.8;320", request_id=str(uuid4()))
 
+    def test_recovery_only_finds_an_existing_run_for_its_owner(self):
+        url = reverse("api_recover")
+        payload = {"recovery_id": self.data["request_id"]}
+        self.assertIsNone(self.client.post(url, payload).json()["result_id"])
+        self.assertFalse(CalculationResult.objects.exists())
+        pk = self.client.post(self.url, self.data).json()["result_id"]
+        self.assertEqual(self.client.post(url, payload).json(), {"result_id": pk})
+        self.client.force_login(User.objects.create_user("another"))
+        self.assertIsNone(self.client.post(url, payload).json()["result_id"])
+        self.assertEqual(self.client.post(url, {"recovery_id": ""}).status_code, 400)
+
     def test_lost_response_returns_original_run_but_new_launch_is_independent(self):
         first = self.client.post(self.url, self.data).json()
         self.assertIn("result_id", first)

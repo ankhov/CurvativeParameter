@@ -1,5 +1,5 @@
 import { translate } from "./locale.js";
-import { draw, methodColor } from "./charts.js?v=9";
+import { draw, methodColor } from "./charts.js?v=13";
 
 const form = document.querySelector("#compare-form");
 const result = document.querySelector("#comparison-result");

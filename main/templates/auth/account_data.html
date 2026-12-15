@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{% ui 'Мои данные' %}{% endblock %}
 {% block content %}
-<section class="card"><div class="card__body stack">
+<section class="card account"><div class="card__body stack">
+  <div class="account-identity stack">
   <h1>{% ui 'Мои данные' %}</h1>
-  <p>{% ui 'Имя пользователя:' %} {{ user.username }}{% ui '. Дата регистрации:' %} {{ user.date_joined|date:"d.m.Y" }}.</p>
+  <p>{% ui 'Имя пользователя:' %} <span class="account-name">{{ user.username }}</span><span class="account-date">{% ui 'Дата регистрации:' %} {{ user.date_joined|date:"d.m.Y" }}</span></p>
   {% if user.email %}<p>{% ui 'Сохранённая электронная почта:' %} {{ user.email }}</p>{% endif %}
-  <p><a href="{% url 'dataset_list' %}">{% ui 'Открыть наборы данных' %}</a> · <a href="{% url 'result_list' %}">{% ui 'Посмотреть историю и скачать результаты' %}</a></p>
+  <p class="account-links"><a href="{% url 'dataset_list' %}">{% include "_icon.html" with name="table" %}{% ui 'Открыть наборы данных' %}</a> <span>·</span> <a href="{% url 'result_list' %}">{% include "_icon.html" with name="history" %}{% ui 'Посмотреть историю и скачать результаты' %}</a></p>
+  </div>
+  <div class="account-display stack">
   <h2>{% ui 'Отображение результатов' %}</h2>
   <label class="field">{% ui 'Знаков после запятой у A₁₂ и A₂₁' %}
     <select class="select" id="precision">
@@ -17,9 +20,10 @@
     <label class="field">{% ui 'Давление' %}<select class="select" data-unit="pressure"></select></label>
   </div>
   <p class="hint" id="precision-note" role="status">{% ui 'Настройка действует в этом браузере на страницах расчётов. Экспорт сохраняет исходную точность CSV и JSON.' %}</p>
+  </div>
   <details {% if error %}open{% endif %}>
   <summary>{% ui 'Удалить аккаунт' %}</summary>
-  <p>{% ui 'Аккаунт, ваши личные наборы, точки и история будут удалены из действующей базы. Перед удалением сохраните нужные результаты.' %}</p>
+  <p>{% ui 'Аккаунт, проекты, личные наборы, точки и история будут удалены из действующей базы. Перед удалением сохраните нужные результаты.' %}</p>
   <form method="post" class="stack">
     {% csrf_token %}
     {% if error %}<p class="alert alert--error" role="alert">{{ error|ui }}</p>{% endif %}

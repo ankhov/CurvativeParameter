@@ -32,7 +32,7 @@
 .profile-links { width:min(235px,80vw); }
 .profile-links :is(strong,a,button) { display:block; text-align:left; padding:9px 12px; color:var(--text); width:100%; border-radius:6px; overflow-wrap:anywhere; text-decoration:none; }
 .profile-links form { border-top:1px solid var(--border); padding-top:5px; margin-top:5px; }
-@media(max-width:1100px) {
+@media(max-width:1023px) {
   .topbar .container { gap:8px; }
   .nav-tools { margin-left:auto; gap:4px; }
   .nav-tools .nav-toggle { display:flex; }
@@ -91,13 +91,15 @@ html:has(#palette[open]) { overflow:hidden; }
   font:600 12px var(--font-mono); border-radius:8px;
 }
 .language-switch button:hover { background:var(--surface-2); }
-@media (min-width:1101px) and (max-width:1200px) {
+@media (min-width:1024px) and (max-width:1200px) {
   .nav-tools .search-open kbd { display:none; }
   .topbar .container { gap:12px; }
+  .nav { gap:14px; }
+  .nav-tools { gap:4px; }
 }
 @media (scripting: enabled) {
   .nav-tools .search-open[hidden] { display:flex !important; visibility:hidden; }
-  @media (max-width:1100px) {
+  @media (max-width:1023px) {
     .nav-tools .nav-toggle[hidden] { display:flex !important; visibility:hidden; }
   }
 }

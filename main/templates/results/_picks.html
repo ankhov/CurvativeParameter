@@ -1,0 +1,7 @@
+<form class="compare-picks row" id="compare-picks" {% if project %}data-project="{{ project.pk }}"{% endif %} action="{% url 'compare_results' %}" method="get" hidden>
+  {% for name,value in history_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <span class="hint">{% ui 'Выберите 2–5 одиночных расчётов одной величины.' %}</span>
+  <span data-picked role="status" data-remove="{% ui 'Убрать из сравнения' %}"></span>
+  <button type="button" class="btn btn--sm btn--ghost" data-clear-picks>{% ui 'Очистить выбор' %}</button>
+  <button class="btn btn--sm btn--primary" disabled>{% include "_icon.html" with name="compare" %}{% ui 'Сравнить расчёты' %}</button>
+</form>

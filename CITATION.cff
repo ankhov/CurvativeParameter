@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Curvative Parameter in research, please cite this software and identify the commit used."
+type: software
+title: Curvative Parameter
+authors:
+  - family-names: Удалой
+    given-names: Никита Алексеевич
+    website: https://github.com/ankhov
+repository-code: https://github.com/ankhov/CurvativeParameter
+abstract: "Browser-based fitting of two-parameter Margules models to excess Gibbs energy and total pressure data for binary mixtures."
+keywords:
+  - thermodynamics
+  - binary mixtures
+  - Margules model
+  - optimization
+  - vapor-liquid equilibrium

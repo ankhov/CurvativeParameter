@@ -1,16 +1,21 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% ui 'История расчётов' %}{% endblock %}
 
 {% block content %}
-<div class="page-head">
+<div class="page-head{% if not results and not filtered and not temperature_error %} history-first-use{% endif %}">
   <div>
     <h1>{% ui 'История расчётов' %}</h1>
     <p class="lead">{% ui 'Здесь сохраняются расчёты и сравнения пяти методов.' %}</p>
   </div>
-  <a class="btn btn--primary" href="{% url 'calculate' %}">{% include "_icon.html" with name="play" %} {% ui 'Новый расчёт' %}</a>
+  <div class="row">
+    <a class="btn" href="{% url 'projects' %}">{% ui 'Проекты' %}</a>
+    <a class="btn btn--primary" href="{% url 'calculate' %}">{% include "_icon.html" with name="play" %} {% ui 'Новый расчёт' %}</a>
+  </div>
 </div>
 
 <form class="history-tools" method="get">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
   <label class="history-search">
     {% include "_icon.html" with name="search" %}
     <input type="search" class="input" name="q" maxlength="200" aria-label="{% ui 'Смесь, название или метод' %}" placeholder="{% ui 'Смесь, название или метод' %}" value="{{ q }}">
@@ -32,10 +37,19 @@
   </select>
   <select class="select" name="order" aria-label="{% ui 'Порядок' %}"><option value="">{% ui 'Сначала новые' %}</option><option value="old" {% if request.GET.order == "old" %}selected{% endif %}>{% ui 'Сначала старые' %}</option></select>
   <div class="history-actions">
-    <button type="submit" class="btn">{% ui 'Найти' %}</button>
+    <button type="submit" class="btn btn--primary">{% ui 'Найти' %}</button>
     <a class="btn btn--ghost" href="{% url 'result_list' %}">{% ui 'Сбросить' %}</a>
   </div>
 </form>
+<nav class="tabs history-status" aria-label="{% ui 'Завершение' %}">
+  {% querystring history_params page=None status=None as cleared %}
+  <a class="tab"
+     href="{{ cleared|default:request.path }}" {% if not status %}aria-current="true"{% endif %}>{% ui 'Все статусы' %}</a>
+  {% for key, choice in statuses.items %}
+  <a class="tab"
+     href="{% querystring history_params page=None status=key %}" {% if status == key %}aria-current="true"{% endif %}>{{ choice.0|ui }}</a>
+  {% endfor %}
+</nav>
 {% if temperature_error %}
   <div id="temperature-error" class="alert alert--error" role="alert">{% ui 'Введите температуру от 0,01 до 2000 K. Например, 298,15.' %}</div>
 {% else %}
@@ -43,6 +57,9 @@
 <div class="history-range small muted" role="status">
   {% ui 'Показано' %} {{ results.start_index }}–{{ results.end_index }} {% ui 'из' %} {{ results.paginator.count }}
 </div>
+{% endif %}
+{% if results %}
+{% include "results/_picks.html" %}
 {% endif %}
 <section class="card card--flush history-list">
   {% if results %}
@@ -55,7 +72,7 @@
       <tbody>
         {% for r in results %}
         <tr {% if r.method == 'all' %}class="comparison-record"{% endif %}>
-          <td class="faint small nowrap"><a class="row-link" href="{% url 'result_detail' r.pk %}{{ history_suffix }}">{{ r.created_at|date:"d.m.Y H:i" }}</a></td>
+          <td class="faint small nowrap">{% if r.method != "all" and r.temperature %}<input hidden type="checkbox" data-pick-run="{% if r.metrics.pressure %}P{% else %}Gᴱ{% endif %}" value="{{ r.pk }}" aria-label="{% ui 'Выбрать расчёт' %} №{{ r.pk }} · {{ r.title }}">{% endif %}<a class="row-link" href="{% url 'result_detail' r.pk %}{{ history_suffix }}">{{ r.created_at|date:"d.m.Y H:i" }}</a></td>
           <td class="history-series">
             {% if r.table %}<a href="{% url 'dataset_detail' r.table.pk %}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}
             {% firstof r.solution r.table.solution as mixture %}
@@ -72,7 +89,13 @@
           <td class="num">{{ r.param_b|floatformat:4 }}</td>
           <td class="num">{{ r.average_op|floatformat:2|default:"—" }}</td>
           {% endif %}
-          <td class="num iterations">{{ r.iterations }}</td><td>{{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}</td>
+          <td class="num iterations">{{ r.iterations }}</td>
+          <td><span class="history-outcome history-outcome--{{ r.converged|yesno:'met,limit,unknown' }}">
+            {% if r.converged %}{% include "_icon.html" with name="check" size=16 %}
+            {% elif r.converged == False %}{% include "_icon.html" with name="alert" size=16 %}
+            {% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>{% endif %}
+            {{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}
+          </span></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -101,3 +124,4 @@
 {% endif %}
 {% endif %}
 {% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/history-selection.js' %}"></script>{% endblock %}

@@ -1,7 +1,7 @@
 import { translate } from "./locale.js";
 import { pending } from "./pending.js";
-import { crossChart } from "./charts.js?v=9";
-import { fmt, postForm } from "./result-view.js?v=11";
+import { crossChart } from "./charts.js?v=13";
+import { fmt, postForm } from "./result-view.js?v=14";
 
 const form = document.querySelector("#cross-form");
 const fields = form.elements;

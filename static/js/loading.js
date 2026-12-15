@@ -13,8 +13,10 @@
   function begin(url) {
     clear();
     const path = new URL(url, location.href).pathname;
-    const layout = /^\/(login|register|account|datasets\/new)/.test(path) ? "form"
-      : /^\/(results\/|datasets\/|reference\/|data-info\/)$/.test(path) ? "list"
+    const layout = /^\/(login|register|data-info)/.test(path) ? "form"
+      : /^\/(datasets\/new|account\/)/.test(path) ? "pair"
+      : /^\/(results|datasets|reference)\/$/.test(path) || path.startsWith("/projects/") ? "list"
+      : /^\/(results|datasets)\//.test(path) ? "detail"
       : "workspace";
     root.dataset.loading = "start";
     delay = setTimeout(() => {

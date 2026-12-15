@@ -6,17 +6,29 @@
   color: var(--text);
 }
 .catalog-intro h1, .catalog-detail h1 { font-size: clamp(1.7rem, 3.3vw, 2.75rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
-.catalog-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
-.catalog-switch a { padding: 8px 14px; border-radius: 22px; color: inherit; }
-.catalog-intro .catalog-switch a { border: 1px solid var(--border-strong); }
-.catalog-switch [aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.catalog-intro .catalog-switch [aria-current], .catalog-search .btn { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.catalog-switch { margin-top: 18px; flex-wrap: wrap; }
 .catalog-search { margin-top: 28px; }
 .catalog-search label { display: block; margin-bottom: 8px; }
 .catalog-search div { display: flex; gap: 8px; max-width: 760px; }
 .catalog-search .btn { flex: none; }
 .catalog-search .input { min-width: 0; font-size: 1rem; }
-.catalog-search .btn:hover { background: var(--accent-hover); }
+@media (min-width: 961px) and (pointer: fine) {
+  .catalog-intro { padding: 0; background: transparent; border: 0; }
+  .catalog-detail header { padding: 20px; }
+  .catalog-grid li > a { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .catalog-grid li > a strong { grid-column: 1 / -1; }
+  .catalog-grid li > a :is(span, small) { align-self: end; font-variant-numeric: tabular-nums; }
+  .catalog-grid li > a small { text-align: right; text-wrap: balance; }
+  .catalog-intro h1 { font: 600 clamp(28px,3vw,42px)/1.12 var(--font-sans); }
+  .catalog-switch { margin-top: 20px; }
+  .catalog-search { margin-top: 20px; }
+  .catalog-search div { max-width: none; }
+  .catalog-search label { font-size: 14px; font-weight: 500; }
+  .catalog-search .input { font-size: 14px; }
+  .catalog-search .catalog-filters label { margin: 0; font-weight: 400; cursor: pointer; }
+  .catalog-filters input { margin: 0; width: 16px; height: 16px; }
+  .catalog-empty { grid-column: 1 / -1; }
+}
 .catalog-heading, .catalog-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 28px 0 14px; }
 .catalog-heading h2 { margin-right: auto; }
 .catalog-heading h2 span { color: var(--text-2); font: .95rem var(--font-mono); }

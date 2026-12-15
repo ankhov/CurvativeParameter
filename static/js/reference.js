@@ -1,5 +1,5 @@
 import { translate } from "./locale.js";
-import { draw, referenceChart } from "./charts.js?v=9";
+import { draw, referenceChart } from "./charts.js?v=13";
 const pressure = document.getElementById("saturation-chart");
 if (pressure) {
   const rows = JSON.parse(document.getElementById("pressure-data").textContent);

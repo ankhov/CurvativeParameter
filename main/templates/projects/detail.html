@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <nav class="breadcrumbs"><a href="{% url 'projects' %}">{% ui "Проекты" %}</a></nav>
+    <h1>{{ project.name }}</h1>
+  </div>
+  <div class="row">
+    <button type="button" class="btn" popovertarget="project-picker">{% ui "Переименовать" %}</button>
+    <form method="post" data-confirm="{% ui 'Удалить проект? Наборы и расчёты сохранятся.' %}">{% csrf_token %}
+      <button class="btn btn--danger" name="action" value="delete">{% ui "Удалить проект" %}</button>
+    </form>
+  </div>
+</div>
+<div id="project-picker" popover>
+  <form method="post">{% csrf_token %}
+    <input name="name" class="input" required maxlength="100" value="{{ project.name }}" aria-label="{% ui 'Название проекта' %}">
+    <button class="btn btn--primary" name="action" value="rename">{% ui "Сохранить" %}</button>
+  </form>
+</div>
+<div class="stack project-sections">
+  <p class="hint">{% ui "Откройте набор, расчёт или сравнение и нажмите «В проект». Удаление ссылки не меняет исходные данные." %}</p>
+  <section class="card">
+    <div class="card__head"><h2>{% ui "Наборы данных" %} · {{ datasets|length }}</h2><a class="btn btn--sm" href="{% url 'dataset_list' %}">{% ui "Все наборы" %}</a></div>
+    {% for item in datasets %}
+      <div class="project-entry">
+        <a href="{% url 'dataset_detail' item.pk %}">{{ item.comparison_label }}</a>
+        <span>{% if item.saturation %}P{% else %}Gᴱ{% endif %}</span>
+        <a class="btn btn--sm" href="{% url 'calculate' %}?{% if item.saturation %}mode=pressure&amp;{% endif %}dataset={{ item.pk }}">{% ui "Рассчитать" %}</a>
+        {% include "projects/remove.html" with action="datasets" %}
+      </div>
+    {% endfor %}
+  </section>
+  <section class="card project-results">
+    <div class="card__head"><h2>{% ui "Расчёты" %} · {{ results|length }}</h2><a class="btn btn--sm" href="{% url 'result_list' %}">{% ui "История" %}</a></div>
+    {% if results|length > 1 %}{% include "results/_picks.html" %}{% endif %}
+    {% for item in results %}
+      <div class="project-entry">
+        {% if item.method != 'all' and item.can_compare %}<input hidden type="checkbox" data-pick-run="{% if item.metrics.pressure %}P{% else %}Gᴱ{% endif %}" value="{{ item.pk }}" aria-label="{% ui 'Выбрать расчёт' %} №{{ item.pk }}">{% endif %}
+        <a href="{% url 'result_detail' item.pk %}">№{{ item.pk }} · {{ item.title }}</a>
+        <span>{{ item.algorithm|ui }}</span><span>{{ item.created_at|date:"d.m.Y H:i" }}</span>
+        {% include "projects/remove.html" with action="results" %}
+      </div>
+    {% endfor %}
+  </section>
+  <section class="card">
+    <div class="card__head"><h2>{% ui "Сравнения" %} · {{ comparisons|length }}</h2></div>
+    {% for item in comparisons %}
+      <div class="project-entry">
+        {% if item.url %}<a href="{{ item.url }}">{{ item.labels|join:" / " }}</a>
+        {% else %}<span>{% ui "Один из источников больше недоступен." %}</span>{% endif %}
+        {% include "projects/remove.html" with action="comparisons" %}
+      </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/history-selection.js' %}"></script>{% endblock %}

@@ -1,16 +1,62 @@
 import { translate } from "./locale.js";
 import { pending } from "./pending.js";
-import { draw, pointsChart } from "./charts.js?v=9";
+import { openFigure } from "./figure.js";
+import { draw, pointsChart } from "./charts.js?v=13";
+import { installGuide } from "./fit-guide.js";
 
-const { rows, curve } = JSON.parse(document.getElementById("quick-plot-data").textContent);
+const { rows, curve, rt, a12, a21 } = JSON.parse(document.getElementById("quick-plot-data").textContent);
 const chart = document.getElementById("fit-plot");
 const controls = document.getElementById("fit-switch");
+const lab = document.getElementById("fit-lab");
+const sliders = [...lab.querySelectorAll("input")];
+const initial = [a12, a21];
+const trial = {x: curve.x, y: []};
+const decimal = new Intl.NumberFormat(document.documentElement.lang, {maximumSignificantDigits: 6});
+let frame;
+
+function updateTrial() {
+  const [a, b] = sliders.map((s, i) => {
+    const value = initial[i] + s.valueAsNumber * Math.max(1, Math.abs(initial[i])) / 500;
+    s.previousElementSibling.value = decimal.format(value);
+    s.setAttribute("aria-valuetext", decimal.format(value));
+    return value;
+  });
+  const model = x => rt * (1 - x) * x * ((1 - x) * a + x * b);
+  trial.y = trial.x.map(model);
+  const rmse = Math.hypot(...rows.map(r => model(r.x2) - r.gexp)) / Math.sqrt(rows.length);
+  document.getElementById("lab-error").textContent = decimal.format(rmse);
+}
+
+function refreshTrial() {
+  updateTrial();
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(() => {
+    if (!lab.hidden && chart.data) Plotly.restyle(chart, {y: [trial.y]}, [2]);
+  });
+}
+for (const slider of sliders) {
+  slider.min = -1000;
+  slider.max = 1000;
+  slider.value = 0;
+  slider.oninput = refreshTrial;
+}
+document.getElementById("lab-reset").onclick = () => {
+  for (const slider of sliders) slider.value = 0;
+  refreshTrial();
+};
 
 function show(mode) {
+  cancelAnimationFrame(frame);
+  lab.hidden = mode !== "explore";
+  document.querySelector(".fit-worst").hidden = !lab.hidden;
   for (const button of controls.querySelectorAll("[data-plot]")) {
     button.setAttribute("aria-pressed", String(button.dataset.plot === mode));
   }
   if (mode === "curve") return pointsChart(chart, rows, { curve, pointName: translate("Исходные точки") });
+  if (mode === "explore") {
+    updateTrial();
+    return pointsChart(chart, rows, {curve, trial, trialName: document.documentElement.lang === "en" ? "Trial model" : "Пробная модель"});
+  }
   draw(chart, () => ({
     data: [{ type: "scatter", mode: "markers", x: rows.map(r => r.x2), y: rows.map(r => r.gmod - r.gexp),
       marker: { size: 9, color: getComputedStyle(chart).getPropertyValue("--accent").trim() },
@@ -26,6 +72,7 @@ function enableChart() {
     if (e.target.dataset.plot) show(e.target.dataset.plot);
   });
   show("curve");
+  installGuide(show);
   new ResizeObserver(() => Plotly.Plots.resize(chart)).observe(chart);
 }
 const observer = new IntersectionObserver(entries => {
@@ -49,6 +96,7 @@ const observer = new IntersectionObserver(entries => {
   document.head.append(script);
 });
 observer.observe(document.querySelector(".fit-body"));
+document.getElementById("fit-figure").onclick = () => openFigure(chart);
 document.getElementById("fit-png").onclick = () => Plotly.downloadImage(chart, {format: "png", filename: "isotherm"});
 document.getElementById("fit-reset").onclick = () => Plotly.relayout(chart, {"xaxis.range": [0, 1], "yaxis.autorange": true});
 const transfer = document.getElementById("transfer-fit");

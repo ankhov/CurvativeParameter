@@ -1,0 +1,5 @@
+<form method="post" class="project-remove"{% if action != "comparisons" and comparisons %} data-confirm="{% ui 'Убрать из проекта вместе со связанными сравнениями? Исходные данные сохранятся.' %}"{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="item" value="{{ item.pk }}">
+  <button class="btn btn--sm btn--ghost" name="action" value="{{ action }}">{% ui "Убрать" %}</button>
+</form>

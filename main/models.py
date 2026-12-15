@@ -95,6 +95,26 @@ class CalculationResult(models.Model):
         return f"{self.algorithm}: {self.title}"
 
 
+class Project(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="projects")
+    name = models.CharField(max_length=100)
+    datasets = models.ManyToManyField(Table, blank=True)
+    results = models.ManyToManyField(CalculationResult, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["owner", "name"], name="unique_project_name")]
+
+
+class ProjectComparison(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="comparisons")
+    # Order determines legend labels and colors when the comparison is reopened.
+    series_key = models.CharField(max_length=100)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project", "series_key"], name="unique_project_comparison")]
+
+
 class ReferenceEntry(models.Model):
     """Общий набор данных НИР: параметры Маргулеса для систем при разных температурах."""
     system = models.CharField(max_length=200)

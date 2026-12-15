@@ -5,6 +5,7 @@ const fragment = `
 precision highp float;
 uniform vec2 size;
 uniform float time;
+uniform vec2 cursor;
 float sq(float x) {return x*x;}
 float merge(float a,float b,float k) {
   return max(a,b)+.25*sq(max(k-abs(a-b),0.))/k;
@@ -49,11 +50,11 @@ vec3 studio(vec3 r){
 void main(){
   vec2 p=(2.*gl_FragCoord.xy-size)/min(size.x,size.y);
   float h=depth2(p);
-  if(h<=0.) {gl_FragColor=vec4(0,0,0,1); return;}
+  if(h<=0.) {gl_FragColor=vec4(0); return;}
   vec2 e=vec2(.001,0.);
   vec2 slope=vec2(depth2(p-e)-depth2(p+e),depth2(p-e.yx)-depth2(p+e.yx))/.004;
   vec3 n=normalize(vec3(slope,sqrt(h)));
-  vec3 view=vec3(0,0,-1);
+  vec3 view=normalize(vec3(cursor*.12,-1.));
   vec3 r=reflect(view,n);
   float grazing=1.-n.z;
   vec3 ripple = .085*sin(19.*n.yzx+6.*n.xyz+time*.7)+.03*sin(39.*n.zxy-time);
@@ -71,7 +72,7 @@ void main(){
 }`;
 
 function createRenderer(canvas) {
-  const gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:false});
+  const gl = canvas.getContext('webgl', {alpha:true, antialias:false, depth:false});
   if (!gl) return;
   const program = gl.createProgram();
   for (const [type,source] of [
@@ -94,10 +95,12 @@ function createRenderer(canvas) {
   gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
   const size = gl.getUniformLocation(program,'size');
   const time = gl.getUniformLocation(program,'time');
+  const cursor = gl.getUniformLocation(program,'cursor');
   return elapsed => {
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.uniform2f(size,canvas.width,canvas.height);
     gl.uniform1f(time,elapsed);
+    gl.uniform2f(cursor,light.x,light.y);
     gl.drawArrays(gl.TRIANGLES,0,3);
   };
 }
@@ -105,10 +108,14 @@ function createRenderer(canvas) {
 const canvas = document.querySelector('.liquid canvas');
 const toggle = document.querySelector('.liquid button');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const light = {x:0, y:0};
+const target = {x:0, y:0};
 let render, frame, last, elapsed = 0, visible = false, paused = motion.matches;
 function tick(now) {
   if (now-last >= 30) {
     elapsed += Math.min(now-last,80)/1000;
+    light.x += (target.x-light.x)*.13;
+    light.y += (target.y-light.y)*.13;
     last = now;
     render(elapsed);
   }
@@ -131,7 +138,16 @@ function resize() {
 function init() {
   render = createRenderer(canvas);
   if (!render) { canvas.hidden = true; return; }
+  canvas.parentElement.style.backgroundImage='none';
   toggle.hidden = false;
+  const hero = canvas.closest('.workbench');
+  hero.addEventListener('pointermove',event=>{
+    if (paused || event.pointerType !== 'mouse') return;
+    const box = hero.getBoundingClientRect();
+    target.x = 2*(event.clientX-box.left)/box.width-1;
+    target.y = 1-2*(event.clientY-box.top)/box.height;
+  });
+  hero.addEventListener('pointerleave',()=>{target.x=target.y=0;});
   resize();
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting; update();}).observe(canvas);
@@ -142,12 +158,14 @@ function init() {
     e.preventDefault();
     cancelAnimationFrame(frame);
     canvas.style.visibility='hidden';
+    canvas.parentElement.style.backgroundImage='';
     toggle.hidden=true;
   });
   canvas.addEventListener('webglcontextrestored',()=>{
     render=createRenderer(canvas);
     if (!render) return;
     canvas.style.visibility='visible';
+    canvas.parentElement.style.backgroundImage='none';
     toggle.hidden=false;
     resize();
     update();

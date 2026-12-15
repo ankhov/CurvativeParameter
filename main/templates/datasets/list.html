@@ -8,6 +8,7 @@
     <p class="lead">{% ui 'Ваши и общие изотермы.' %}</p>
   </div>
   <div class="row">
+    <a class="btn" href="{% url 'projects' %}">{% ui 'Проекты' %}</a>
     <a class="btn" href="{% url 'dataset_create' %}?mode=pressure">{% ui '+ Набор давления' %}</a>
     <a class="btn btn--primary" href="{% url 'dataset_create' %}">{% ui '+ Набор энергии' %}</a>
   </div>

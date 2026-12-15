@@ -32,7 +32,7 @@ for (const event of ['click','focusin']) {
     else if (!profile?.contains(e.target) && profile) profile.open = false;
   });
 }
-matchMedia('(max-width:1100px)').addEventListener('change',dismiss);
+matchMedia('(max-width:1023px)').addEventListener('change',dismiss);
 if (/Mac|iPhone|iPad/.test(navigator.platform)) search.querySelector('kbd').textContent = '⌘ K';
 document.addEventListener('keydown',e=>{
   if ((e.ctrlKey || e.metaKey) && e.code==='KeyK' && !e.altKey) {
