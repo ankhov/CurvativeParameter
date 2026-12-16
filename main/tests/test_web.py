@@ -349,18 +349,24 @@ class CalculationApiTests(TestCase):
         export = reverse("result_export", args=[result.pk])
         self.assertEqual(self.client.get(export, {"format": "json"}).json()["runs"], response["runs"])
         self.assertContains(self.client.get(export), "annealing")
+        metrics = response["runs"][-1]["metrics"]
+        self.assertEqual(metrics["stop_reason"], "cooling_complete")
+        seed = str(metrics["seed"])
+        self.assertContains(self.client.get(export), f"cooling_complete,{seed},PCG64")
         from io import BytesIO
         from xml.etree import ElementTree
         from zipfile import ZipFile
         with ZipFile(BytesIO(self.client.get(export, {"format": "zip"}).content)) as archive:
             self.assertIn("results.json", archive.namelist())
             self.assertIn("parameters.tex", archive.namelist())
+            self.assertIn("seed=" + seed, archive.read("parameters.tex").decode())
             compile(archive.read("replot.py"), "replot.py", "exec")
             with ZipFile(BytesIO(archive.read("report.docx"))) as report:
                 for name in report.namelist():
                     if not name.endswith(".png"):
                         ElementTree.fromstring(report.read(name))
                 self.assertIn("Модель и эксперимент", report.read("word/document.xml").decode())
+                self.assertIn("seed=" + seed, report.read("word/document.xml").decode())
                 self.assertTrue(report.read("word/media/fit.png").startswith(b"\x89PNG"))
         with ZipFile(BytesIO(self.client.get(export, {"format": "docx", "lang": "en"}).content)) as report:
             document = report.read("word/document.xml").decode()

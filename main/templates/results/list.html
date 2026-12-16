@@ -94,7 +94,7 @@
             {% if r.converged %}{% include "_icon.html" with name="check" size=16 %}
             {% elif r.converged == False %}{% include "_icon.html" with name="alert" size=16 %}
             {% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>{% endif %}
-            {{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}
+            {% if r.metrics.stop_reason == 'stagnation' or r.method == 'all' and r.converged == False %}{% ui 'Критерий не выполнен' %}{% else %}{{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}{% endif %}
           </span></td>
         </tr>
         {% endfor %}

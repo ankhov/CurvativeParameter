@@ -10,6 +10,16 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from django.http import HttpResponse
 from PIL import Image, ImageDraw, ImageFont
 
+STOP_REASONS = {
+    "cooling_complete": ('Охлаждение завершено. Глобальный минимум не гарантирован.', 'Cooling complete. A global minimum is not guaranteed.'),
+    "no_improvement": ('Шаг по обеим координатам не уменьшает ошибку.', 'Neither coordinate step reduces the error.'),
+    "gradient_tolerance": ('Норма градиента достигла заданного допуска.', 'Gradient norm reached the specified tolerance.'),
+    "step_tolerance": ('Оба шага меньше заданного порога.', 'Both step sizes fell below the threshold.'),
+    "iteration_limit": ('Достигнут лимит итераций', 'Iteration limit reached'),
+    "stagnation": ('Шаг перестал изменять параметры. Критерий остановки не выполнен.', 'The step no longer changes the parameters. The stopping criterion was not met.'),
+    "unknown": ('Причина остановки не сохранена.', 'Stopping reason unavailable.'),
+}
+
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 NS = "http://schemas.openxmlformats.org"
 
@@ -115,19 +125,27 @@ def report_docx(payload, runs, lang, *, chart=True, measurements=True, compact=F
         paragraph(tr("Избыточная энергия Гиббса", "Excess Gibbs energy") + "    ·    Gᴱ = RT x₁ x₂ (x₁ A₁₂ + x₂ A₂₁)")
     rows = []
     limited = []
+    details = []
     for run in runs:
         params, metrics = run["params"], run["metrics"]
         status = {True: tr("Да", "Yes"), False: tr("Нет", "No"), None: "—"}
         name = run["method_label"]
         if lang == "en":
             name = METHOD_NAMES.get(run["method"], name)
-        if run.get("converged") is False:
+        reason = metrics.get("stop_reason", "unknown")
+        detail = tr(*STOP_REASONS.get(reason, STOP_REASONS["unknown"]))
+        if "seed" in metrics:
+            detail += f" · seed={metrics['seed']} · {metrics['rng']} · NumPy {metrics['numpy_version']}"
+        details.append(f"{name} — {detail}")
+        if run.get("converged") is False and reason != "stagnation":
             limited.append(name)
         rmse = metrics.get("rmse")
         rows.append([name, f'{params["a12"]:.{digits}g}', f'{params["a21"]:.{digits}g}',
                      f"{rmse:.6g}" if rmse is not None else "—", run["iterations"], status[run.get("converged")]])
     table([tr("Метод", "Method"), "A₁₂", "A₂₁", "RMSE, " + unit, tr("Итерации", "Iterations"),
            tr("Сходимость", "Converged")], rows, [2850, 1350, 1350, 1450, 1200, 1400], chart)
+    for detail in details:
+        paragraph(detail, 18)
     if limited:
         paragraph(tr("Достигнут лимит итераций", "Iteration limit reached") + " · " + ", ".join(limited),
                   20, True)
@@ -187,6 +205,10 @@ def export_report(payload, kind, csv_data, lang="ru", **options):
             package.write(Path(__file__).with_name("replot.py"), "replot.py")
             formulas = []
             for run in runs:
+                metrics = run["metrics"]
+                formulas.append("% stop_reason=" + metrics.get("stop_reason", "unknown"))
+                if "seed" in metrics:
+                    formulas.append(f"% seed={metrics['seed']} rng={metrics['rng']} numpy={metrics['numpy_version']}")
                 status = run.get("converged")
                 if status is not True:
                     warning = "not converged" if status is False else "convergence unknown"

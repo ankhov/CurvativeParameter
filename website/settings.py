@@ -37,6 +37,7 @@ MIDDLEWARE = [
 
 CSRF_FAILURE_VIEW = "main.errors.csrf_failure"
 STAND_SOCKET = os.environ.get("STAND_SOCKET") == "1"
+SOLVER_PROCESS = os.environ.get("SOLVER_PROCESS") == "1"
 if STAND_SOCKET:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

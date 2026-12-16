@@ -101,4 +101,8 @@ The browser remembers export settings. Apply them to the site to update interact
 
 In a saved result, expand the report and source data section. Choose DOCX language, layout and significant digits for A₁₂ and A₂₁. Toggle the plot and measurements independently. Coefficients and convergence stay in the report. Settings affect standalone DOCX and its ZIP copy. CSV, JSON and LaTeX precision stay unchanged.
 
-For a saved single run, field five in the first CSV metadata row reports `converged=true` when the stopping criterion was met, `converged=false` at the iteration limit or `converged=unknown` for legacy records. Inspect residuals and error metrics to judge fit quality.
+## Check how a run ended
+
+For a saved single run, field five in the first CSV metadata row reports `converged=true` when the stopping criterion was met, `converged=false` when it was missed or `converged=unknown` for missing status. Check `stop_reason` for details. An `iteration_limit` exhausts the budget. With `stagnation`, the step no longer changes the parameters. Older records may lack a reason.
+
+For annealing, `cooling_complete` means the schedule ended. It does not guarantee a global minimum. Inspect residuals and error metrics. A fresh UI run draws a new seed. To replay the same data in the same order, take `seed` from the exported JSON `metrics` and call `thermo.optimize("annealing", x, g, temperature, seed=seed)` or `thermo.optimize_pressure("annealing", x, pressure, p1, p2, seed=seed)`. Use the same code revision and recorded NumPy version.

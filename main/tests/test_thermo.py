@@ -4,9 +4,42 @@
 import math
 
 import numpy as np
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
-from main import thermo
+from main import solver, thermo
+
+
+class SolverTraceTests(SimpleTestCase):
+    @override_settings(SOLVER_PROCESS=True)
+    def test_process_matches_inline_for_both_quantities(self):
+        self.addCleanup(solver._pool.cache_clear)
+        self.addCleanup(solver._pool().shutdown)
+        pressure = thermo.mixture_pressure(2.1, 1.4, X, 18., 30.)
+        for values, saturation in [(G, None), (pressure, (18., 30.))]:
+            for method in thermo.METHODS:
+                with self.subTest(method=method, pressure=bool(saturation)):
+                    args = (method, X, values, T, saturation)
+                    with override_settings(SOLVER_PROCESS=False):
+                        inline = solver.solve(*args, seed=42)
+                    isolated = solver.solve(*args, seed=42)
+                    inline.exec_time = isolated.exec_time = 0
+                    self.assertEqual(inline, isolated)
+
+    def test_replay_with_recorded_seed(self):
+        for optimize, args in [(thermo.optimize, (X, G, T)),
+                               (thermo.optimize_pressure, (X, G, 10., 20.))]:
+            original = optimize("annealing", *args)
+            self.assertIsInstance(original.seed, int)
+            self.assertEqual(original.stop_reason, "cooling_complete")
+            replay = optimize("annealing", *args, seed=original.seed)
+            self.assertEqual((original.a12, original.a21, original.history),
+                             (replay.a12, replay.a21, replay.history))
+
+    def test_annealing_limit_preserves_zero_seed(self):
+        result = thermo.optimize("annealing", X, G, T, max_iter=2, seed=0)
+        self.assertEqual((result.seed, result.iterations, result.stop_reason),
+                         (0, 2, "iteration_limit"))
+        self.assertFalse(result.converged)
 
 # 1-хлорбутан (1) + этанол (2), 278.15 K — набор из рабочей БД проекта
 X = [0.0697, 0.096, 0.1038, 0.1312, 0.1325, 0.216, 0.2739, 0.4069, 0.4984, 0.5977,
