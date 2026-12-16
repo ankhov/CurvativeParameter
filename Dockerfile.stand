@@ -1,12 +1,20 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY requirements.txt requirements-stand.txt ./
-RUN pip install --no-cache-dir -r requirements-stand.txt
+COPY requirements.txt requirements-stand.txt requirements.lock requirements-stand.lock ./
+COPY tools/lock_requirements.py tools/
+RUN python tools/lock_requirements.py --check \
+    && pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: --require-hashes -r requirements-stand.lock \
+    && pip check
 COPY main main
 COPY website website
 COPY static static
 COPY tools/copy_database.py tools/stand_health.py tools/stand_metrics.py tools/
 COPY manage.py .
 RUN python manage.py collectstatic --noinput
+RUN groupadd --gid 10001 curvative \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin curvative \
+    && install -d -o 10001 -g 10001 -m 0700 /data \
+    && install -d -o 10001 -g 10001 -m 0755 /run/curvative
+USER 10001:10001
 CMD ["sh", "-ec", "python manage.py migrate --noinput && exec gunicorn website.wsgi:application --bind 0.0.0.0:8443 --workers 1 --threads 4 --certfile /run/tls/cert.pem --keyfile /run/tls/key.pem --forwarded-allow-ips=''"]
