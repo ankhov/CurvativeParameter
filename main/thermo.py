@@ -5,6 +5,7 @@ G^E = RT·x1·x2·(x1·A12 + x2·A21)  (ур. 3), целевая функция 
 отклонения G^E (МНК, ур. 7 при λ = 0). Модуль не зависит от Django.
 """
 import math
+import secrets
 import time
 from dataclasses import dataclass, field
 
@@ -77,6 +78,8 @@ class OptResult:
     exec_time: float = 0.0
     history: list = field(default_factory=list)
     converged: bool = True
+    stop_reason: str = "unknown"
+    seed: int | None = None
 
 
 def _thin(history):
@@ -103,8 +106,8 @@ def gauss(f, start=(1.0, 1.0), step=1e-3, max_iter=200_000):
                     break
         history.append(cur)
         if cur == prev:
-            return OptResult(p[0], p[1], it, history=history)
-    return OptResult(p[0], p[1], max_iter, history=history, converged=False)
+            return OptResult(p[0], p[1], it, history=history, stop_reason="no_improvement")
+    return OptResult(p[0], p[1], max_iter, history=history, converged=False, stop_reason="iteration_limit")
 
 
 # --- 4.2 Метод Гаусса с коррекцией шага (Прил. А.1.2) ---
@@ -137,8 +140,8 @@ def gauss_step(f, start=(1.0, 1.0), step=1e-3, grow=1.01, shrink=0.5,
                 streak[i] = 0
         history.append(cur)
         if max(steps) < min_step:
-            return OptResult(p[0], p[1], it, history=history)
-    return OptResult(p[0], p[1], max_iter, history=history, converged=False)
+            return OptResult(p[0], p[1], it, history=history, stop_reason="step_tolerance")
+    return OptResult(p[0], p[1], max_iter, history=history, converged=False, stop_reason="iteration_limit")
 
 
 # --- 4.3 Градиентный спуск, ур. (17): A ← A − α∇F ---
@@ -152,10 +155,10 @@ def gradient(f, start=(1.0, 1.0), rtol=1e-9, max_iter=200_000):
     for it in range(1, max_iter + 1):
         grad = f.gradient(*p)
         if np.linalg.norm(grad) <= rtol * g0:
-            return OptResult(p[0], p[1], it - 1, history=history)
+            return OptResult(p[0], p[1], it - 1, history=history, stop_reason="gradient_tolerance")
         p -= alpha * grad
         history.append(f(*p))
-    return OptResult(p[0], p[1], max_iter, history=history, converged=False)
+    return OptResult(p[0], p[1], max_iter, history=history, converged=False, stop_reason="iteration_limit")
 
 
 # --- 4.4 Градиентный спуск с коррекцией шага, ур. (18), Прил. А.2.2 ---
@@ -170,7 +173,7 @@ def gradient_step(f, start=(1.0, 1.0), alpha=None, grow=1.05, shrink=0.5,
     for it in range(1, max_iter + 1):
         grad = f.gradient(*p)
         if np.linalg.norm(grad) <= rtol * g0:
-            return OptResult(p[0], p[1], it - 1, history=history)
+            return OptResult(p[0], p[1], it - 1, history=history, stop_reason="gradient_tolerance")
         trial = p - alpha * grad
         # For quadratic MSE the change is exact in real arithmetic. Comparing
         # two rounded MSE values can hide a downhill step near the optimum.
@@ -182,16 +185,18 @@ def gradient_step(f, start=(1.0, 1.0), alpha=None, grow=1.05, shrink=0.5,
         else:
             alpha *= shrink
         history.append(cur)
-    return OptResult(p[0], p[1], max_iter, history=history, converged=False)
+    return OptResult(p[0], p[1], max_iter, history=history, converged=False, stop_reason="iteration_limit")
 
 
 # --- 4.5 Имитация отжига, ур. (19), Прил. А.3 ---
 def annealing(f, start=(2.0, 2.0), t_init=5.0, t_min=1e-6, cooling=0.999,
-              radius=1.0, bounds=(-10.0, 10.0), seed=None):
+              radius=1.0, bounds=(-10.0, 10.0), seed=None, max_iter=200_000):
     """Критерий Метрополиса P = exp(-(F_new - F_old)/T). F нормируется на mean(G_exp²),
     чтобы температура была безразмерной. Радиус соседства убывает как √(T/T0),
     поэтому к концу охлаждения поиск становится локальным. Возвращается лучшая точка."""
-    rng = np.random.default_rng(seed)
+    if seed is None:
+        seed = secrets.randbits(32)
+    rng = np.random.Generator(np.random.PCG64(seed))
     scale = float(np.mean(f.g ** 2)) or 1.0
     lo, hi = bounds
     cur_p = np.clip(np.array(start, dtype=float), lo, hi)
@@ -199,7 +204,7 @@ def annealing(f, start=(2.0, 2.0), t_init=5.0, t_min=1e-6, cooling=0.999,
     best_p, best = cur_p.copy(), cur
     history = [best * scale]
     t, it = t_init, 0
-    while t > t_min:
+    while t > t_min and it < max_iter:
         it += 1
         cand = np.clip(cur_p + rng.normal(0.0, radius * math.sqrt(t / t_init), 2), lo, hi)
         val = f(*cand) / scale
@@ -209,7 +214,9 @@ def annealing(f, start=(2.0, 2.0), t_init=5.0, t_min=1e-6, cooling=0.999,
                 best_p, best = cur_p.copy(), cur
         history.append(best * scale)
         t *= cooling
-    return OptResult(best_p[0], best_p[1], it, history=history)
+    return OptResult(best_p[0], best_p[1], it, history=history, seed=seed,
+                     converged=t <= t_min,
+                     stop_reason="cooling_complete" if t <= t_min else "iteration_limit")
 
 
 METHODS = {
@@ -255,7 +262,7 @@ def pressure_gradient(f, adaptive, max_iter):
             tolerance = norm * 1e-8
             alpha = 1 / max(np.linalg.eigvalsh(curvature)[-1], np.finfo(float).tiny)
         if norm <= tolerance:
-            return OptResult(*p, it, history=history)
+            return OptResult(*p, it, history=history, stop_reason="gradient_tolerance")
         trial = p - alpha * grad
         value = f(*trial)
         if value < history[-1]:
@@ -264,20 +271,20 @@ def pressure_gradient(f, adaptive, max_iter):
                 alpha *= 1.05
         else:
             if np.array_equal(p, trial):
-                break
+                return OptResult(*p, it, history=history, converged=False, stop_reason="stagnation")
             alpha *= 0.5
         history.append(min(history[-1], value))
-    return OptResult(*p, len(history) - 1, history=history, converged=False)
+    return OptResult(*p, len(history) - 1, history=history, converged=False, stop_reason="iteration_limit")
 
 
-def optimize_pressure(method, x, pressure, p1, p2):
+def optimize_pressure(method, x, pressure, p1, p2, *, seed=None):
     f = PressureObjective(x, pressure, p1, p2)
     started = time.perf_counter()
     with np.errstate(over="ignore", invalid="ignore"):
         if method in ("gradient", "gradient_step"):
             result = pressure_gradient(f, method == "gradient_step", max_iter=10000)
         elif method == "annealing":
-            result = annealing(f)
+            result = annealing(f, seed=seed)
         else:
             result = METHODS[method][1](f, max_iter=10000)
     result.exec_time = time.perf_counter() - started

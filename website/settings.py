@@ -37,6 +37,7 @@ MIDDLEWARE = [
 
 CSRF_FAILURE_VIEW = "main.errors.csrf_failure"
 STAND_SOCKET = os.environ.get("STAND_SOCKET") == "1"
+SOLVER_PROCESS = os.environ.get("SOLVER_PROCESS") == "1"
 if STAND_SOCKET:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
@@ -113,7 +114,12 @@ LOGGING = {
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))
+    try:
+        SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))
+        if SECURE_HSTS_SECONDS < 0:
+            raise ValueError
+    except ValueError as exc:
+        raise ImproperlyConfigured("DJANGO_HSTS_SECONDS must be a non-negative integer") from exc
     LOGGING["handlers"]["discard"] = {"class": "logging.NullHandler"}
     LOGGING["loggers"]["django"] = {"handlers": ["discard"], "propagate": False}
     LOGGING["loggers"]["django.server"] = {"handlers": ["discard"], "propagate": False}

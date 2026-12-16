@@ -203,9 +203,25 @@ function chartTabs(rows) {
   ];
 }
 
-function conversionLink(dataset, {params, converged}) {
+const stopLabels = {
+  "cooling_complete": "Охлаждение завершено. Глобальный минимум не гарантирован.",
+  "no_improvement": "Шаг по обеим координатам не уменьшает ошибку.",
+  "gradient_tolerance": "Норма градиента достигла заданного допуска.",
+  "step_tolerance": "Оба шага меньше заданного порога.",
+  "iteration_limit": "Достигнут лимит итераций",
+  "stagnation": "Шаг перестал изменять параметры. Критерий остановки не выполнен.",
+  "unknown": "Причина остановки не сохранена."
+};
+
+function stopDetails({metrics}) {
+  const label = stopLabels[metrics.stop_reason] || stopLabels.unknown;
+  const seed = metrics.seed == null ? "" : ` · seed=${esc(String(metrics.seed))} · ${esc(metrics.rng)} · NumPy ${esc(metrics.numpy_version)}`;
+  return `<p class="muted small">${translate(label)}${seed}</p>`;
+}
+
+function conversionLink(dataset, {params, converged, metrics}) {
   const query = new URLSearchParams({ temperature: dataset.temperature, a12: params.a12, a21: params.a21 });
-  if (converged === false) query.set("fit_status", "limit");
+  if (converged === false) query.set("fit_status", metrics.stop_reason === "stagnation" ? "stagnation" : "limit");
   if (dataset.saturation) {
     query.set("p1", dataset.saturation[0]);
     query.set("p2", dataset.saturation[1]);
@@ -253,7 +269,7 @@ function singleView(container, data, {unit, digits, factor}) {
   const pressure = m.pressure;
   const measured = data.rows.filter(r => !r.boundary);
   const worst = measured.reduce((a,b) => b.abs != null && (!a || b.abs > a.abs) ? b : a, null);
-  const nonConverged = data.converged === false
+  const nonConverged = data.metrics.stop_reason === "stagnation" ? `<p class="error-text">${translate(stopLabels.stagnation)}</p>` : data.converged === false
     ? `<div class="alert alert--error"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.1"/></svg><div class="alert__body">${translate("Достигнут лимит итераций. Параметры получены до выполнения критерия остановки.")}</div></div>`
     : `<p class="result-status">${data.converged === true ? translate("Критерий остановки выполнен") : translate("Статус не сохранён")}</p>`;
   container.innerHTML = `
@@ -272,6 +288,7 @@ function singleView(container, data, {unit, digits, factor}) {
           ${data.result_id && data.mode === "single" ? `<a class="btn btn--sm btn--ghost" href="/results/${data.result_id}/">${translate("Сохранено в истории →")}</a>` : ""}
         </div>
         ${nonConverged}
+        ${["iteration_limit", "stagnation"].includes(data.metrics.stop_reason) ? "" : stopDetails(data)}
       </div>
       <div class="stats stats--result">
         ${stat("A<sub>12</sub>", fmt(p.a12, precision), "", "stat--key")}
@@ -402,7 +419,7 @@ function comparisonView(container, data, units) {
         </div>
         <div class="method-bars">${runs.map((r,i)=>`
           <button type="button" aria-pressed="true" style="--run:${methodSwatch(r.method)}">
-            <span>${esc(r.method_label)}${r.converged ? "" : ` ${translate("· лимит итераций")}`}</span>
+            <span>${esc(r.method_label)}${r.converged ? "" : ` · ${translate("Критерий не выполнен")}`}</span>
             <span class="bar"><i></i></span><b></b>
           </button>`).join("")}</div>
         <p class="hint" data-summary></p>
@@ -413,7 +430,8 @@ function comparisonView(container, data, units) {
           <strong>${esc(r.method_label)}</strong>
           <p>A₁₂ = ${fmt(r.params.a12,precision)} · A₂₁ = ${fmt(r.params.a21,precision)} · RMSE = ${fmt(r.metrics.rmse,digits+2)} ${unit}</p>
           <p>δ̄ = ${fmt(r.metrics.mean_rel,3)} ${translate("% · |Δ| ср. =")} ${fmt(r.metrics.mean_abs,digits)} ${unit} · ${r.iterations} ${translate("ит. ·")} ${fmtTime(r.exec_time)}</p>
-          ${r.converged === false ? `<p class="error-text">${translate("Достигнут лимит итераций. Параметры получены до выполнения критерия остановки.")}</p>` : ""}
+          ${r.converged === false && r.metrics.stop_reason !== "stagnation" ? `<p class="error-text">${translate("Достигнут лимит итераций. Параметры получены до выполнения критерия остановки.")}</p>` : ""}
+          ${r.metrics.stop_reason === "iteration_limit" ? "" : stopDetails(r)}
           ${conversionLink(ds,r)}
         </article>`).join("")}</div>
       </details>

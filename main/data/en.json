@@ -1,4 +1,7 @@
 {
+  "Аналитика быстрого подбора": "Quick fit analytics",
+  "Сбор событий быстрого подбора отключён.": "Quick fit event collection is disabled.",
+  "Сбор событий включён. Мы сохраняем этап подбора, сценарий, время, случайные идентификаторы и разрешённые метки перехода. События связаны с сеансом. В таблицу событий не попадают точки, имена файлов и имена пользователей.": "Event collection is enabled. We record the fitting stage, scenario, time, random identifiers and approved campaign tags. Events are linked to the session. The event table excludes measurements, file names and usernames.",
   "От экспериментальных точек до графика для публикации. Подберите коэффициенты модели и проверьте точность на своих данных.": "From experimental data to a publication-ready plot. Fit the model and check its accuracy against your measurements.",
   "Изучить возможности": "Take a tour",
   "Этапы расчёта": "Tour chapters",
@@ -594,5 +597,13 @@
   "Давления насыщенного пара должны быть положительными и конечными.": "Saturation vapor pressures must be positive and finite.",
   "Мольная доля должна лежать в интервале [0, 1].": "The mole fraction must be between 0 and 1 inclusive.",
   "Нет экспериментальных точек": "No measurements",
-  "Для подбора двух параметров нужны более различающиеся значения x₂.": "Use more widely spaced x₂ values to fit both parameters."
+  "Для подбора двух параметров нужны более различающиеся значения x₂.": "Use more widely spaced x₂ values to fit both parameters.",
+  "Охлаждение завершено. Глобальный минимум не гарантирован.": "Cooling complete. A global minimum is not guaranteed.",
+  "Шаг по обеим координатам не уменьшает ошибку.": "Neither coordinate step reduces the error.",
+  "Норма градиента достигла заданного допуска.": "Gradient norm reached the specified tolerance.",
+  "Оба шага меньше заданного порога.": "Both step sizes fell below the threshold.",
+  "Шаг перестал изменять параметры. Критерий остановки не выполнен.": "The step no longer changes the parameters. The stopping criterion was not met.",
+  "Причина остановки не сохранена.": "Stopping reason unavailable.",
+  "Критерий не выполнен": "Criterion not met",
+  "Критерий остановки не выполнен": "Stopping criterion not met"
 }

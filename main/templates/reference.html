@@ -12,7 +12,7 @@
 <section class="catalog-intro">
   <h1>{% ui 'Термодинамический справочник' %}</h1>
   <nav class="tabs catalog-switch" aria-label="{% ui 'Разделы справочника' %}">
-    <a class="tab" href="{% url 'reference' %}{% querystring section=None page=None %}" {% if not pressure %}aria-current="page"{% endif %}>{% ui 'Энергия смесей' %}</a>
+    <a class="tab" href="{% url 'reference' %}{% querystring section=None page=None as qs %}{% if qs and qs != '?' %}{{ qs }}{% endif %}" {% if not pressure %}aria-current="page"{% endif %}>{% ui 'Энергия смесей' %}</a>
     <a class="tab" href="{% url 'reference' %}{% querystring section='pressure' page=None %}" {% if pressure %}aria-current="page"{% endif %}>{% ui 'Давления чистых веществ' %}</a>
   </nav>
   <form class="catalog-search" method="get" role="search">
@@ -29,7 +29,7 @@
 </section>
 <div class="catalog-heading">
   <h2>{% if pressure %}{% ui 'Вещества' %}{% else %}{% ui 'Бинарные системы' %}{% endif %} <span>{{ page.paginator.count }}</span></h2>
-  {% if query or multiple or measured %}<a href="{% url 'reference' %}{% querystring q=None page=None measured=None multiple=None %}">{% ui 'Сбросить поиск' %}</a>{% endif %}
+  {% if query or multiple or measured %}<a href="{% url 'reference' %}{% querystring q=None page=None measured=None multiple=None as qs %}{% if qs and qs != '?' %}{{ qs }}{% endif %}">{% ui 'Сбросить поиск' %}</a>{% endif %}
   {% if not pressure %}<a href="{% url 'reference_export' %}">{% include "_icon.html" with name="download" %} {% ui 'Весь каталог смесей в CSV' %}</a>{% endif %}
 </div>
 <ul class="catalog-grid">
@@ -51,7 +51,7 @@
 </nav>
 {% endif %}
 {% else %}
-<a href="{% url 'reference' %}{% querystring system=None substance=None view=None %}">{% ui 'К результатам поиска' %}</a>
+<a href="{% url 'reference' %}{% querystring system=None substance=None view=None as qs %}{% if qs and qs != '?' %}{{ qs }}{% endif %}">{% ui 'К результатам поиска' %}</a>
 <section class="catalog-detail{% if pressure and not graph %} catalog-detail--pressure-table{% endif %}">
   <header>
     <p>{% if pressure %}{% ui 'Давление насыщенного пара' %}{% else %}{% ui 'Параметры Маргулеса' %}{% endif %}</p>

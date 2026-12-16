@@ -1,6 +1,6 @@
 services:
   gateway:
-    image: nginx:stable-alpine
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     ports:
       - "127.0.0.1:${STAND_PORT:-8443}:8443"
     volumes:
@@ -14,6 +14,12 @@ services:
       dockerfile: Dockerfile.stand
     command: ["sh", "-ec", "python manage.py migrate --noinput && exec gunicorn website.wsgi:application --bind unix:/run/curvative/web.sock --workers 1 --threads 4 --forwarded-allow-ips=''"]
     network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "python", "tools/stand_health.py"]
       interval: 30s
@@ -23,6 +29,7 @@ services:
     environment:
       DJANGO_DEBUG: "0"
       STAND_SOCKET: "1"
+      SOLVER_PROCESS: "${SOLVER_PROCESS:-1}"
       DJANGO_STAND_STATIC: "1"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}

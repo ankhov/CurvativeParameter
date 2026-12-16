@@ -101,6 +101,26 @@ class AccessTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 302)
         self.assertFalse(Table.objects.filter(pk=shared.pk).exists())
 
+    def test_export_formats_are_private_and_not_cached(self):
+        self.client.force_login(self.alice)
+        self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})
+        url = reverse("result_export", args=[CalculationResult.objects.get(user=self.alice).pk])
+        for kind in ("csv", "json", "docx", "zip"):
+            response = self.client.get(url, {"format": kind})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("private", response["Cache-Control"])
+            self.assertIn("no-store", response["Cache-Control"])
+        self.client.logout()
+        for kind in ("csv", "json", "docx", "zip"):
+            self.assertEqual(self.client.get(url, {"format": kind}).status_code, 302)
+        for staff, admin in [(False, False), (True, False), (True, True)]:
+            self.bob.is_staff, self.bob.is_superuser = staff, admin
+            self.bob.save()
+            self.client.force_login(self.bob)
+            for kind in ("csv", "json", "docx", "zip"):
+                with self.subTest(staff=staff, admin=admin, kind=kind):
+                    self.assertEqual(self.client.get(url, {"format": kind}).status_code, 404)
+
     def test_foreign_records_remain_private_for_all_roles(self):
         self.client.force_login(self.alice)
         self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})
@@ -329,18 +349,24 @@ class CalculationApiTests(TestCase):
         export = reverse("result_export", args=[result.pk])
         self.assertEqual(self.client.get(export, {"format": "json"}).json()["runs"], response["runs"])
         self.assertContains(self.client.get(export), "annealing")
+        metrics = response["runs"][-1]["metrics"]
+        self.assertEqual(metrics["stop_reason"], "cooling_complete")
+        seed = str(metrics["seed"])
+        self.assertContains(self.client.get(export), f"cooling_complete,{seed},PCG64")
         from io import BytesIO
         from xml.etree import ElementTree
         from zipfile import ZipFile
         with ZipFile(BytesIO(self.client.get(export, {"format": "zip"}).content)) as archive:
             self.assertIn("results.json", archive.namelist())
             self.assertIn("parameters.tex", archive.namelist())
+            self.assertIn("seed=" + seed, archive.read("parameters.tex").decode())
             compile(archive.read("replot.py"), "replot.py", "exec")
             with ZipFile(BytesIO(archive.read("report.docx"))) as report:
                 for name in report.namelist():
                     if not name.endswith(".png"):
                         ElementTree.fromstring(report.read(name))
                 self.assertIn("Модель и эксперимент", report.read("word/document.xml").decode())
+                self.assertIn("seed=" + seed, report.read("word/document.xml").decode())
                 self.assertTrue(report.read("word/media/fit.png").startswith(b"\x89PNG"))
         with ZipFile(BytesIO(self.client.get(export, {"format": "docx", "lang": "en"}).content)) as report:
             document = report.read("word/document.xml").decode()

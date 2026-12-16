@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 from django.core import signing
+from django.conf import settings
 from django.contrib import messages
 from django import forms
 import numpy as np
@@ -25,7 +26,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 
-from . import fit_analytics, home_example, thermo
+from . import fit_analytics, home_example, solver, thermo
 from .errors import error_response
 from .forms import (
     MAX_POINTS, MIN_POINTS, DatasetForm, DecimalInput, EvaluateForm, IsothermForm, PressureCheckForm,
@@ -53,9 +54,11 @@ def get_visible_table(user, pk):
 def run_method(dataset, method, x, g):
     t = dataset["temperature"]
     saturation = dataset.get("saturation")
-    opt = (thermo.optimize_pressure(method, x, g, *saturation) if saturation
-           else thermo.optimize(method, x, g, t))
+    opt = solver.solve(method, x, g, t, saturation)
     rows, metrics = thermo.evaluate(opt.a12, opt.a21, x, g, t, saturation=saturation)
+    metrics["stop_reason"] = opt.stop_reason
+    if opt.seed is not None:
+        metrics.update(seed=opt.seed, rng="PCG64", numpy_version=np.__version__)
     if saturation:
         metrics["pressure"] = {"temperature": t, "saturation": saturation}
     else:
@@ -126,7 +129,7 @@ def home(request):
 
 
 def data_info(request):
-    return render(request, "data_info.html")
+    return render(request, "data_info.html", {"analytics_enabled": settings.FIT_ANALYTICS})
 
 
 # Martínez et al., DOI 10.1021/je0000874, table 1, columns "this work", kPa.
@@ -197,7 +200,7 @@ def api_crosscheck(request):
             validate_pressure_fit(x)
         except forms.ValidationError as exc:
             return json_error(exc.messages[0])
-        fit = thermo.optimize_pressure("gauss_step", x, y, p1, p2)
+        fit = solver.solve("gauss_step", x, y, None, (p1, p2))
         if not fit.converged:
             return json_error("Достигнут лимит подбора по давлению. Проверьте единицы и порядок компонентов.")
         params = (fit.a12, fit.a21)
@@ -420,7 +423,7 @@ def calculate(request):
 
 HISTORY_STATUSES = {
     "met": ("Критерий выполнен", True),
-    "limit": ("Лимит итераций", False),
+    "limit": ("Критерий не выполнен", False),
     "unknown": ("Статус не сохранён", None),
 }
 
@@ -577,15 +580,19 @@ def result_csv(res):
             w.writerow(dataset["saturation"])
         quantity = "P_kPa" if dataset.get("saturation") else "GE_J_mol"
         w.writerow(["method", "A12", "A21", "RMSE", "iterations", "seconds", "converged",
-                    "x2", "exp_" + quantity, "model_" + quantity, "boundary"])
+                    "x2", "exp_" + quantity, "model_" + quantity, "boundary", "stop_reason", "seed", "rng", "numpy_version"])
         for run in res.history["runs"]:
             for row in run["rows"]:
                 w.writerow([run["method"], run["params"]["a12"], run["params"]["a21"], run["metrics"]["rmse"],
                             run["iterations"], run["exec_time"], run["converged"], row["x2"], row["gexp"],
-                            row["gmod"], int(bool(row.get("boundary")))])
+                            row["gmod"], int(bool(row.get("boundary"))),
+                            run["metrics"].get("stop_reason", "unknown"), run["metrics"].get("seed", ""),
+                            run["metrics"].get("rng", ""), run["metrics"].get("numpy_version", "")])
         return csv_response(buf.getvalue(), f"comparison-{res.pk}.csv")
     w.writerow(["# " + res.title, csv_text(res.algorithm), f"A12={res.param_a}", f"A21={res.param_b}",
-                "converged=" + {True: "true", False: "false", None: "unknown"}[res.converged]])
+                "converged=" + {True: "true", False: "false", None: "unknown"}[res.converged],
+                "stop_reason=" + res.metrics.get("stop_reason", "unknown"),
+                *(f"{key}={res.metrics[key]}" for key in ("seed", "rng", "numpy_version") if key in res.metrics)])
     if pressure := res.metrics.get("pressure"):
         w.writerow(["T_K", pressure["temperature"], "P1_sat_kPa", pressure["saturation"][0],
                     "P2_sat_kPa", pressure["saturation"][1]])

@@ -36,7 +36,7 @@
             <td><a class="row-link" href="{% url 'result_detail' r.pk %}{{ history_suffix }}"><span class="swatch"></span> №{{ r.pk }} · {{ r.title }}</a>
             {% firstof r.solution r.table.solution as mixture %}
             {% if mixture and mixture not in r.title %}<div class="small muted">{{ mixture }}</div>{% endif %}</td>
-            <td>{{ r.algorithm|ui }}{% if not r.converged %}<div class="small">{% include "_icon.html" with name="alert" size=14 %} {{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}</div>{% endif %}</td>
+            <td>{{ r.algorithm|ui }}{% if not r.converged %}<div class="small">{% include "_icon.html" with name="alert" size=14 %} {% if r.metrics.stop_reason == 'stagnation' or r.method == 'all' and r.converged == False %}{% ui 'Критерий не выполнен' %}{% else %}{{ r.converged|yesno:"Критерий остановки выполнен,Достигнут лимит итераций,Статус не сохранён"|ui }}{% endif %}</div>{% endif %}</td>
             <td class="num">{{ r.temperature }}</td><td class="num">{{ r.param_a|floatformat:6 }}</td><td class="num">{{ r.param_b|floatformat:6 }}</td>
             <td class="num">{{ r.metrics.rmse|floatformat:4|default:"—" }}</td><td class="num">{{ r.average_op|floatformat:3|default:"—" }}</td>
             <td class="num">{{ r.iterations }}</td>

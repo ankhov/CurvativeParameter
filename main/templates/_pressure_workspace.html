@@ -3,7 +3,11 @@
   <form id="cross-form" class="card" action="{% url 'api_crosscheck' %}" method="post">
     {% csrf_token %}
     <div class="card__body stack">
-      {% if request.GET.fit_status == "limit" %}
+      {% if request.GET.fit_status == "stagnation" %}
+        <div class="alert alert--error" role="alert" id="fit-warning">
+          {% ui 'Шаг перестал изменять параметры. Критерий остановки не выполнен.' %}
+        </div>
+      {% elif request.GET.fit_status == "limit" %}
         <div class="alert alert--error" role="alert" id="fit-warning">
           {% ui 'При подборе достигнут лимит итераций. Проверьте параметры A₁₂ и A₂₁ перед пересчётом.' %}
         </div>

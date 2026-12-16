@@ -1,6 +1,10 @@
+from datetime import timedelta
 from io import StringIO
+from uuid import uuid4
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.utils import timezone
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -10,6 +14,26 @@ from main.models import FitEvent
 
 @override_settings(FIT_ANALYTICS=True)
 class FitAnalyticsTests(TestCase):
+    def test_collection_notice(self):
+        url = reverse("data_info")
+        self.assertContains(self.client.get(url), "Сбор событий включён")
+        with override_settings(FIT_ANALYTICS=False):
+            self.assertContains(self.client.get(url), "Сбор событий быстрого подбора отключён")
+
+    def test_pruning_requires_an_explicit_policy_and_apply(self):
+        for _ in range(2):
+            FitEvent.objects.create(journey=uuid4(), action_id=uuid4(), scenario="own", event="open")
+        oldest, newest = FitEvent.objects.order_by("pk")
+        FitEvent.objects.filter(pk=oldest.pk).update(created_at=timezone.now() - timedelta(days=31))
+        output = StringIO()
+        call_command("prune_fit_events", days=30, stdout=output)
+        self.assertIn("action=preview count=1", output.getvalue())
+        self.assertEqual(FitEvent.objects.count(), 2)
+        with self.assertRaises(CommandError):
+            call_command("prune_fit_events", days=0, apply=True)
+        call_command("prune_fit_events", days=30, apply=True, stdout=output)
+        self.assertEqual(FitEvent.objects.get(), newest)
+
     def test_own_journey(self):
         url = reverse("quick_fit")
         opened = self.client.get(url, {"new": 1, "utm_source": "telegram", "utm_medium": "chat", "utm_campaign": "demo"})
