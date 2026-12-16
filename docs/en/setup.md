@@ -21,7 +21,8 @@ With Docker Compose, run `docker compose up --build`. Alternatively, use Python 
 Install dependencies, apply migrations and start Django.
 
 ```sh
-python -m pip install -r requirements.txt
+python tools/lock_requirements.py --check
+python -m pip install --only-binary=:all: --require-hashes -r requirements.lock
 python manage.py migrate
 python manage.py runserver
 ```
@@ -33,6 +34,20 @@ Open [localhost:8000](http://localhost:8000/). The reference library and [first 
 Set `DJANGO_SECRET_KEY` and point `STAND_TLS_DIR` to an absolute directory containing `cert.pem` and `key.pem` for localhost. Run `docker compose -f compose.stand.yml up --build` to start the [HTTPS instance](https://localhost:8443/) with a separate SQLite volume.
 
 In [compose.stand.yml](../../compose.stand.yml), only the gateway receives the certificate and publishes a port (`STAND_PORT`, default 8443). It forwards requests to the web service over a shared Unix socket. Use `STAND_SOCKET=1` only with a private socket and trusted gateway. Start both services after changes and recreate the gateway after editing Nginx configuration. Local Django runserver runs independently.
+
+### Solver process
+
+The HTTPS instance uses `SOLVER_PROCESS=1` to run iterative fitting in one child process. The first fit starts it and subsequent fits reuse it until the web worker restarts. The first fit may take longer and the child requires additional memory. Reported method time excludes startup and data transfer.
+
+Keep one Gunicorn worker. The single concurrent calculation limit applies per worker. To revert, set `SOLVER_PROCESS=0` and recreate the web service. Local development defaults to inline calculations.
+
+### Upgrade the HTTPS instance
+
+The web service runs as UID and GID 10001 with a read-only root filesystem. It can write to the data volume, socket directory and a 64 MiB temporary filesystem at `/tmp`.
+
+**For existing deployments**, pause writes, verify a SQLite backup and record the previous image before upgrading. Existing volumes may belong to root. On a copy, confirm that UID 10001 can create files in `/data` and `/run/curvative` and read and update `/data/stand.sqlite3`. If necessary, have the administrator adjust ownership only for these directories and database files in the dedicated volumes. Preserve Nginx access to the socket. Keep the data volume. Verify health, sign-in, history and export before resuming writes. For rollback use the previous image with the backup.
+
+Leave `DJANGO_HSTS_SECONDS=0` on localhost. On a dedicated domain with verified HTTPS and certificate renewal, start with `300`, recreate the web service and verify `Strict-Transport-Security: max-age=300` on an application response. Observe before increasing the lifetime. The policy covers the entire host across ports. Subdomains and preload are excluded. Setting `0` stops sending the header. Browsers keep the previous policy until expiry.
 
 ### Diagnose failures
 
@@ -47,6 +62,20 @@ docker compose -f compose.stand.yml logs --no-color --no-log-prefix --since 1h g
 
 The summary includes request counts, 4xx and 5xx responses, mean and maximum duration in milliseconds. Gateway access logs contain status and duration only. Detailed request errors are disabled to avoid recording query strings. Nginx startup messages remain in container logs. Health checks bypass the gateway counters.
 
+### SQLite backups and scheduler signals
+
+Set `STAND_BACKUP_DIR` to an absolute path outside the repository and database volume. Create a private directory on encrypted storage first and grant UID 10001 write access. Snapshots include user records and sessions. The tool does not encrypt them. Use the same Compose project name and environment as the running instance.
+
+```sh
+docker compose -f compose.stand.yml -f compose.backup.yml run --rm --build -T backup create
+docker compose -f compose.stand.yml -f compose.backup.yml run --rm -T backup check --max-age-hours 24
+docker compose -f compose.stand.yml logs --no-color --no-log-prefix --since 15m gateway | python tools/stand_metrics.py --alert-5xx
+```
+
+The first command creates and checks a snapshot. The second verifies the latest snapshot using its UTC filename timestamp, SQLite integrity and foreign keys. Investigate nonzero exits. The 24-hour threshold is an example. Configure scheduling, encryption, off-site copies and retention separately. Rehearse recovery with `python tools/copy_database.py SNAPSHOT NEW_DB` using a fresh destination on an isolated instance. Verify sign-in, history and export.
+
+The third command returns 1 for 5xx responses and 2 for missing records. An idle gateway may have no traffic. For application errors, match the `X-Incident-ID` response header to the `server_error` log entry. Configure notification delivery in the scheduler.
+
 ## Repository map
 
 | Path | Contents |
@@ -56,6 +85,12 @@ The summary includes request counts, 4xx and 5xx responses, mean and maximum dur
 | [Configuration](../../website/) and [assets](../../static/) | Settings, routes, styles, scripts and local Plotly build |
 | [Measurements](../extracted_data/) and [reference data](../../main/data/) | Extracted series and prepared reference tables |
 | [Tools](../../tools/) and [tests](../../main/tests/) | Reproduction scripts, SQLite copying and automated tests |
+
+## Updating dependencies
+
+Use `requirements.lock` locally and `requirements-stand.lock` on the HTTPS instance. Installation requires wheels for the target platform. The offline `--check` compares source file digests. Pip verifies the actual wheel hashes.
+
+To update packages, edit the exact pins in the corresponding `.txt` files, run `python tools/lock_requirements.py` with access to PyPI and review both lock file diffs. For Python and Nginx updates, verify image index digests with `docker buildx imagetools inspect`. Update both FROM instructions and the gateway image in `compose.stand.yml`. Rebuild, rerun tests and verify the HTTPS instance. Pinned versions require deliberate updates.
 
 ## Verification and reproduction
 
@@ -77,6 +112,12 @@ Collection defaults to off. After migrations set `FIT_ANALYTICS=1`, restart Djan
 The `main_fitevent` table stores event type (open, success, failure, export, transfer, save), scenario (own or example), time and random journey and action IDs. It excludes usernames, account IDs, IP addresses, filenames, measurements and mixture names. Configure web server logs separately.
 
 Each browser session counts one journey per scenario. Opening the prepared example immediately records success. Editing continues that journey. New attempts and corrections receive a signed action ID valid for one day. Refreshes and retries of the same submission do not increment that event. Export and transfer count once per issued result. Saving counts after the dataset is written.
+
+### Event and session retention
+
+Before enabling analytics, decide on a retention period and include it in the user notice. The code sets no fixed period. For example, `python manage.py prune_fit_events --days 30` previews the number of events older than 30 days. Only adding `--apply` deletes events. The cutoff is recalculated at execution time. Funnel reports then use the remaining events, which may include partial journeys.
+
+Run Django's `python manage.py clearsessions` for expired server sessions. Schedule these operations separately. Both commands act on the configured database and leave backups, projects and saved runs intact.
 
 ### Compare campaigns
 
