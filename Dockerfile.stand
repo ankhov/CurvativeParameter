@@ -9,7 +9,7 @@ RUN python tools/lock_requirements.py --check \
 COPY main main
 COPY website website
 COPY static static
-COPY tools/copy_database.py tools/stand_health.py tools/stand_metrics.py tools/
+COPY tools/copy_database.py tools/stand_health.py tools/stand_metrics.py tools/stand_backup.py tools/
 COPY manage.py .
 RUN python manage.py collectstatic --noinput
 RUN groupadd --gid 10001 curvative \

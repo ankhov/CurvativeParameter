@@ -7,7 +7,7 @@ from pathlib import Path
 
 def copy_database(source, destination):
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as src:
-        destination.touch(exist_ok=False)
+        destination.touch(mode=0o600, exist_ok=False)
         try:
             with closing(sqlite3.connect(destination)) as dst:
                 src.backup(dst)

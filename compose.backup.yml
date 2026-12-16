@@ -1,0 +1,20 @@
+services:
+  backup:
+    profiles: [maintenance]
+    build:
+      context: .
+      dockerfile: Dockerfile.stand
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - standdata:/data:ro
+      - type: bind
+        source: ${STAND_BACKUP_DIR:?Set STAND_BACKUP_DIR}
+        target: /backups
+        bind:
+          create_host_path: false
+    entrypoint: ["python", "-m", "tools.stand_backup"]
+    command: ["check", "--max-age-hours", "24"]

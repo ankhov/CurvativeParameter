@@ -1,5 +1,6 @@
 """Лимиты однопроцессного стенда с несколькими потоками WSGI."""
 import logging
+import secrets
 import time
 from functools import wraps
 from threading import BoundedSemaphore, Lock
@@ -9,6 +10,7 @@ from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.core.cache import cache
 from django.dispatch import receiver
+from django.utils.cache import add_never_cache_headers
 
 from .errors import error_response
 
@@ -70,9 +72,26 @@ class StandSecurity:
             "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; "
             "frame-ancestors 'none'; form-action 'self'"
         )
+        if response.status_code < 400 and (
+            settings.SESSION_COOKIE_NAME in request.COOKIES
+            or settings.SESSION_COOKIE_NAME in response.cookies
+            or request.method == "POST"
+        ):
+            add_never_cache_headers(response)
         if response.status_code in (403, 404, 411, 413, 429):
             audit.info("request_rejected status=%d", response.status_code)
+        if 500 <= response.status_code < 600:
+            event_id = secrets.token_hex(12)
+            response["X-Incident-ID"] = event_id
+            response["Cache-Control"] = "no-store"
+            operation = getattr(getattr(request, "resolver_match", None), "url_name", None)
+            audit.error("server_error id=%s status=%d operation=%s exception=%s",
+                        event_id, response.status_code, operation or "unknown",
+                        getattr(request, "_failure_type", "none"))
         return response
+
+    def process_exception(self, request, exception):
+        request._failure_type = type(exception).__name__
 
     def process_view(self, request, view, args, kwargs):
         if request.method == "POST" and request.resolver_match.url_name == "login":
