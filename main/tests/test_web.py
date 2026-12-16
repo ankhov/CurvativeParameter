@@ -101,6 +101,26 @@ class AccessTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 302)
         self.assertFalse(Table.objects.filter(pk=shared.pk).exists())
 
+    def test_export_formats_are_private_and_not_cached(self):
+        self.client.force_login(self.alice)
+        self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})
+        url = reverse("result_export", args=[CalculationResult.objects.get(user=self.alice).pk])
+        for kind in ("csv", "json", "docx", "zip"):
+            response = self.client.get(url, {"format": kind})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("private", response["Cache-Control"])
+            self.assertIn("no-store", response["Cache-Control"])
+        self.client.logout()
+        for kind in ("csv", "json", "docx", "zip"):
+            self.assertEqual(self.client.get(url, {"format": kind}).status_code, 302)
+        for staff, admin in [(False, False), (True, False), (True, True)]:
+            self.bob.is_staff, self.bob.is_superuser = staff, admin
+            self.bob.save()
+            self.client.force_login(self.bob)
+            for kind in ("csv", "json", "docx", "zip"):
+                with self.subTest(staff=staff, admin=admin, kind=kind):
+                    self.assertEqual(self.client.get(url, {"format": kind}).status_code, 404)
+
     def test_foreign_records_remain_private_for_all_roles(self):
         self.client.force_login(self.alice)
         self.client.post(reverse("api_calculate"), {"dataset": self.table.pk, "method": "gradient_step"})

@@ -1,4 +1,7 @@
 {
+  "Аналитика быстрого подбора": "Quick fit analytics",
+  "Сбор событий быстрого подбора отключён.": "Quick fit event collection is disabled.",
+  "Сбор событий включён. Мы сохраняем этап подбора, сценарий, время, случайные идентификаторы и разрешённые метки перехода. События связаны с сеансом. В таблицу событий не попадают точки, имена файлов и имена пользователей.": "Event collection is enabled. We record the fitting stage, scenario, time, random identifiers and approved campaign tags. Events are linked to the session. The event table excludes measurements, file names and usernames.",
   "От экспериментальных точек до графика для публикации. Подберите коэффициенты модели и проверьте точность на своих данных.": "From experimental data to a publication-ready plot. Fit the model and check its accuracy against your measurements.",
   "Изучить возможности": "Take a tour",
   "Этапы расчёта": "Tour chapters",

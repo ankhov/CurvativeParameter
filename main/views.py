@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 from django.core import signing
+from django.conf import settings
 from django.contrib import messages
 from django import forms
 import numpy as np
@@ -126,7 +127,7 @@ def home(request):
 
 
 def data_info(request):
-    return render(request, "data_info.html")
+    return render(request, "data_info.html", {"analytics_enabled": settings.FIT_ANALYTICS})
 
 
 # Martínez et al., DOI 10.1021/je0000874, table 1, columns "this work", kPa.
