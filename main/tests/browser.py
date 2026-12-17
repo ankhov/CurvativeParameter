@@ -73,6 +73,25 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
         self.assertTrue(result["result_id"])
         self.assert_fits(page)
 
+    def test_home_droplets(self):
+        page = self.page(1320)
+        page.goto(self.live_server_url + reverse("home"))
+        canvas = page.locator(".liquid canvas")
+        canvas.wait_for()
+        box = canvas.bounding_box()
+        unit = min(box["width"], box["height"])/2
+        for x, y in [(-.24, -.24), (.39, .38)]:
+            page.mouse.move(box["x"]+box["width"]/2+x*unit, box["y"]+box["height"]/2-y*unit)
+            page.wait_for_selector('canvas[style*="cursor: grab"]')
+            page.mouse.down()
+            self.assertEqual(canvas.evaluate("el => el.style.cursor"), "grabbing")
+            page.mouse.move(box["x"]-30, box["y"]+50, steps=8)
+            self.assertEqual(canvas.evaluate("el => el.style.cursor"), "grabbing")
+            page.mouse.up()
+            self.assertEqual(canvas.evaluate("el => el.style.cursor"), "")
+        page.click(".liquid button")
+        self.assertTrue(page.is_visible(".liquid button.paused"))
+
     def test_home_tour(self):
         page = self.page(1320, "en")
         page.context.clear_cookies(name="sessionid")
