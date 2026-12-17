@@ -1,29 +1,9 @@
-{% extends "base.html" %}
-{% load static %}
-{% block title %}{% ui 'Расчёт' %}{% endblock %}
-{% block head %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endblock %}
-
-{% block content %}
-<div class="page-head">
-  <div>
-    <h1>{% ui 'Расчёт параметров A' %}<sub>12</sub>, A<sub>21</sub></h1>
-    <p class="lead">{% ui 'Подберите параметры Маргулеса по изотерме и сравните модель с экспериментом.' %}</p>
-  </div>
-  <a class="btn btn--analysis" href="{% url 'crosscheck' %}">{% ui 'Пересчёт по A₁₂ и A₂₁' %}</a>
-</div>
-
-<nav class="tabs" aria-label="{% ui 'Исходная величина' %}" style="margin-bottom:20px">
-  <a class="tab" href="{% url 'calculate' %}" {% if not pressure_fit %}aria-current="page"{% endif %}>{% ui 'По энергии Gᴱ' %}</a>
-  <a class="tab" href="{% url 'calculate' %}?mode=pressure" {% if pressure_fit %}aria-current="page"{% endif %}>{% ui 'По давлению P' %}</a>
-</nav>
-<div id="recovered-run" class="alert alert--info" role="status" hidden data-url="{% url 'api_recover' %}">
-  {% ui 'Предыдущий расчёт сохранён.' %}
-  <a href="{% url 'result_list' %}">{% ui 'Открыть предыдущий результат' %}</a>
-</div>
-<div class="grid grid--sidebar">
-  <form id="calc-form" class="card sticky" method="post" action="{% url 'api_calculate' %}" novalidate>
-    {% csrf_token %}
+  <form id="calc-form" class="card fit-input" enctype="multipart/form-data" data-direct="{% url 'quick_fit' %}#fit-result" method="post" action="{% if direct %}{% url 'quick_fit' %}#fit-result{% else %}{% url 'api_calculate' %}{% endif %}" data-api="{% url 'api_calculate' %}" novalidate>
+    {% csrf_token %}{% if fit_action %}<input type="hidden" name="fit_action" value="{{ fit_action }}">{% endif %}
     <div class="card__body">
+      {% if not pressure_fit %}
+        <div class="row fit-links"><a href="{% url 'quick_fit' %}?new=1">{% ui 'Начать с пустой формы' %}</a><a href="{% url 'quick_fit' %}">{% ui 'Пример из справочника' %}</a></div>
+      {% endif %}
       <div class="field">
         <label class="label" for="dataset">{% ui 'Набор данных' %}</label>
         <select class="select" id="dataset" name="dataset">
@@ -33,26 +13,19 @@
               {{ t.title }} — {{ t.temperature|floatformat:2 }} K, {{ t.n_points }} {% ui 'т.' %}
             </option>
           {% endfor %}
-          <option value="">{% ui 'Ввести точки вручную' %}</option>
+          <option value="" {% if direct %}selected{% endif %}>{% ui 'Текст, Excel или CSV' %}</option>
         </select>
         <p class="hint" id="dataset-info" aria-live="polite"></p>
         <a class="hint" id="dataset-detail" hidden>{% ui 'Посмотреть точки набора' %}</a>
         <a class="hint" href="{% url 'dataset_create' %}{% if pressure_fit %}?mode=pressure{% endif %}">{% ui '+ Новый набор или импорт CSV' %}</a>
       </div>
       <input type="hidden" name="mode" value="{% if pressure_fit %}pressure{% else %}energy{% endif %}">
-      <fieldset id="manual-data" class="stack" style="border:0;padding:0;margin:16px 0 0;min-width:0" {% if tables %}hidden disabled{% endif %}>
+      <fieldset id="manual-data" class="stack" style="border:0;padding:0;margin:16px 0 0;min-width:0" {% if tables and not direct %}hidden disabled{% endif %}>
         {% if pressure_fit %}
           {% include "_pressure_fields.html" %}
+          {% include "_fit_file.html" %}
         {% else %}
-          <label class="field">{% ui 'Температура, K' %}
-            <input class="input" name="temperature" inputmode="decimal" required placeholder="298,15">
-          </label>
-          {% include "_composition_basis.html" %}
-          <label class="field">{% ui 'Состав и Gᴱ, Дж/моль' %}
-            <textarea class="textarea" name="points" rows="6" placeholder="x2;GE&#10;0.2;320&#10;0.5;500&#10;0.8;320" required aria-describedby="energy-format"></textarea>
-          </label>
-          {% include "_point_tools.html" %}
-          <p class="hint" id="energy-format">{% ui 'Введите 2–500 точек. Мольные доли должны быть разными и строго между 0 и 1.' %}</p>
+          {% include "_energy_input.html" %}
         {% endif %}
         <details>
           <summary>{% ui 'Сохранить как набор' %}</summary>
@@ -65,8 +38,9 @@
       <div class="field method-control">
         <label for="method" class="label">{% ui 'Метод оптимизации' %}</label>
         <select id="method" class="select" name="method">
+          {% if not pressure_fit %}<option value="least_squares" {% if direct %}selected{% endif %}>{% ui 'Метод наименьших квадратов' %}</option>{% endif %}
           {% for key,label in methods %}
-          <option value="{{ key }}" {% if key == "gradient_step" and not compare_methods %}selected{% endif %}>{{ label|ui }}</option>
+          <option value="{{ key }}" {% if key == "gradient_step" and not compare_methods and not direct %}selected{% endif %}>{{ label|ui }}</option>
           {% endfor %}
           <option value="all" {% if compare_methods %}selected{% endif %}>{% ui 'Сравнить все методы' %}</option>
         </select>
@@ -82,7 +56,8 @@
         {% endfor %}
         </details>
         <input type="hidden" name="save_comparison" value="1">
-        <small class="hint">{% ui 'Результат сохранится в истории.' %}</small>
+        <small class="hint" id="direct-note" {% if not direct %}hidden{% endif %}>{% ui 'Без записи в историю' %}</small>
+        <small class="hint" id="history-note" {% if direct %}hidden{% endif %}>{% ui 'Результат сохранится в истории.' %}</small>
       </div>
     </div>
     <div class="card__foot">
@@ -90,20 +65,6 @@
         {% include "_icon.html" with name="play" %} <span>{% ui 'Рассчитать' %}</span>
       </button>
       <button id="save-submit" type="submit" formaction="{% url 'dataset_create' %}?mode={% if pressure_fit %}pressure{% else %}energy{% endif %}" hidden>{% ui 'Сохранить набор' %}</button>
-      <noscript><button class="btn" type="submit">{% ui 'Получить результат в JSON' %}</button></noscript>
+      <noscript><button class="btn" type="submit">{% if direct %}{% ui 'Подобрать параметры' %}{% else %}{% ui 'Получить результат в JSON' %}{% endif %}</button></noscript>
     </div>
   </form>
-
-  <section id="calc-output" aria-live="polite" aria-busy="false">
-    <div class="card" data-state="empty">
-      <div class="empty">
-        <div class="empty__icon">{% include "_icon.html" with name="chart" size=44 %}</div>
-        <h3>{% ui 'Результат появится здесь' %}</h3>
-        <p>{% ui 'Выберите набор или введите точки вручную. Укажите метод и нажмите «Рассчитать». Одиночный расчёт сохраняется в историю.' %}</p>
-      </div>
-    </div>
-  </section>
-</div>
-{% endblock %}
-
-{% block scripts %}{% if replay %}{{ replay|json_script:"replay" }}{% endif %}<script type="module" src="{% static 'js/calculate.js' %}"></script>{% endblock %}

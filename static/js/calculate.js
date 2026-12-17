@@ -6,6 +6,13 @@ import { validate } from "./points.js?v=5";
 import { pointsChart } from "./charts.js?v=13";
 
 const form = document.getElementById("calc-form");
+const direct = () => form.elements.method.value === "least_squares";
+function syncMethod() {
+  document.getElementById("direct-note").hidden = !direct();
+  document.getElementById("history-note").hidden = direct();
+  form.action = form.getAttribute(direct() ? "data-direct" : "data-api");
+}
+form.elements.method.addEventListener("change", syncMethod);
 const languageNext = document.querySelector(".language-switch [name=next]");
 const originalNext = languageNext?.value;
 const output = document.getElementById("calc-output");
@@ -55,7 +62,14 @@ let generation = 0;
 let timer;
 const pressure = form.elements.mode.value === "pressure";
 
+function closeExample() {
+  document.querySelector("#fit-guide:not([hidden]) [data-exit]")?.click();
+  document.getElementById("fit-guide")?.remove();
+  document.getElementById("start-guide")?.remove();
+}
+
 async function preview() {
+  closeExample();
   const token = ++generation;
   const url = select.selectedOptions[0]?.dataset.preview;
   let points, issues = [];
@@ -71,7 +85,9 @@ async function preview() {
       return;
     }
   } else {
-    ({points, issues} = validate(form.elements.points.value, pressure, {basis: form.elements.basis.value}));
+    const file = form.elements.file?.files[0];
+    const text = file && file.size <= 1048576 ? await file.text().catch(() => "") : form.elements.points.value;
+    ({points, issues} = validate(text, pressure, {basis: form.elements.basis.value}));
   }
   if (token !== generation) return;
   points.sort((a,b) => a[0] - b[0]);
@@ -104,7 +120,8 @@ if (replay) {
 window.addEventListener("pageshow", async () => {
   if (generation) return;
   try {
-    await selectSource();
+    syncMethod();
+    if (!document.getElementById("fit-result") && !document.getElementById("fit-errors")) await selectSource();
   } finally {
     if (!requestId) await recoverRun();
   }
@@ -119,7 +136,7 @@ form.addEventListener("input", event => {
   if (languageNext) languageNext.value = originalNext;
   clearTimeout(timer);
   generation++;
-  if (!submit.disabled && event.target !== select) timer = setTimeout(preview, 180);
+  if (!submit.disabled && event.target !== select && !document.getElementById("fit-result")) timer = setTimeout(preview, 180);
 });
 
 function setBusy(busy) {
@@ -142,6 +159,9 @@ function showError(message) {
 
 form.addEventListener("submit", async (e) => {
   if (e.submitter?.id === "save-submit") return;
+  syncMethod();
+  if (direct()) return;
+  closeExample();
   e.preventDefault();
   if (submit.disabled) return;
   const current = revision;

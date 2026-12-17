@@ -212,6 +212,25 @@ class CalculationApiTests(TestCase):
         self.client.force_login(self.user)
         self.table = make_table(self.user)
 
+    def test_direct_fit_uses_visible_energy_table_without_saving(self):
+        page = self.client.post(reverse("quick_fit"), {"dataset": self.table.pk})
+        self.assertContains(page, 'id="fit-result"')
+        self.assertEqual(page.context["metrics"]["n"], len(X))
+        self.assertFalse(CalculationResult.objects.exists())
+        private = make_table(User.objects.create_user("other-owner"))
+        self.assertEqual(self.client.post(reverse("quick_fit"), {"dataset": private.pk}).status_code, 404)
+
+    def test_calculation_file_overrides_example_for_both_quantities(self):
+        for mode, text in [("energy", b"x2;GE\n0.2;320\n0.8;320"),
+                           ("pressure", b"x2;P\n0.2;4.4322\n0.8;2.7858")]:
+            with self.subTest(mode=mode):
+                response = self.client.post(reverse("api_calculate"), {
+                    "mode": mode, "temperature": "298", "p1": "5", "p2": "2",
+                    "method": "gradient_step", "points": "old example",
+                    "file": SimpleUploadedFile("points.csv", text),
+                })
+                self.assertEqual(response.json()["metrics"]["n"], 2)
+
     def test_language_cookie_and_user_content(self):
         target = reverse("reference") + "?q=ethanol"
         changed = self.client.post(reverse("set_language"), {"language": "en", "next": target})
@@ -258,7 +277,7 @@ class CalculationApiTests(TestCase):
     def test_manual_energy_without_datasets_and_restore_from_history(self):
         self.table.delete()
         page = self.client.get(reverse("calculate"))
-        self.assertContains(page, "Ввести точки вручную")
+        self.assertContains(page, "Текст, Excel или CSV")
         self.assertContains(page, 'name="mode" value="energy"')
         self.assertContains(page, 'name="points"')
         body = dict(mode="energy", dataset="", method="gradient_step",

@@ -1,17 +1,35 @@
 {% extends "base.html" %}
 {% load static l10n %}
-{% block title %}{% ui 'Быстрый подбор Маргулеса' %}{% endblock %}
+{% block title %}{% if methods %}{% ui 'Расчёт' %}{% else %}{% ui 'Быстрый подбор Маргулеса' %}{% endif %}{% endblock %}
 {% block head %}
+{% if methods %}<script src="{% static 'vendor/plotly-basic-2.35.2.min.js' %}" defer></script>{% endif %}
+{% if request.resolver_match.url_name == 'quick_fit' %}
 {% include "_public_meta.html" with title="Быстрый подбор параметров Маргулеса" description="Вставьте два столбца измерений или загрузите CSV. Сравните исходные точки с моделью Маргулеса, изучите остатки и скачайте результат." %}
+{% endif %}
 
 <link rel="stylesheet" href="{% static 'css/quick-fit.css' %}">
 
 {% endblock %}
 {% block content %}
 <div class="page-head">
+  {% if methods %}
+  <div><h1>{% ui 'Расчёт' %}</h1></div>
+  <a class="btn btn--analysis" href="{% url 'crosscheck' %}">{% ui 'Пересчёт по A₁₂ и A₂₁' %}</a>
+  {% else %}
   <div><h1>{% ui 'Быстрый подбор Маргулеса' %}</h1><p class="lead">{% ui 'A₁₂ и A₂₁ по одной изотерме Gᴱ методом наименьших квадратов. Данные обрабатываются на сервере без записи в историю.' %}</p></div>
+  {% endif %}
   {% if plot %}<button type="button" class="btn" id="start-guide" disabled aria-controls="fit-guide">{% ui "Как это работает" %}</button>{% endif %}
 </div>
+{% if methods %}
+<nav class="tabs" aria-label="{% ui 'Исходная величина' %}" style="margin-bottom:20px">
+  <a class="tab" href="{% url 'quick_fit' %}" {% if not pressure_fit %}aria-current="page"{% endif %}>{% ui 'По энергии Gᴱ' %}</a>
+  <a class="tab" href="{% url 'calculate' %}?mode=pressure" {% if pressure_fit %}aria-current="page"{% endif %}>{% ui 'По давлению P' %}</a>
+</nav>
+<div id="recovered-run" class="alert alert--info" role="status" hidden data-url="{% url 'api_recover' %}">
+  {% ui 'Предыдущий расчёт сохранён.' %}
+  <a href="{% url 'result_list' %}">{% ui 'Открыть предыдущий результат' %}</a>
+</div>
+{% endif %}
 {% if plot %}
 <aside id="fit-guide" class="card" aria-label="{% ui 'Как это работает' %}" hidden>
   <div aria-live="polite"><strong></strong><p></p></div>
@@ -23,36 +41,29 @@
 </aside>
 {% endif %}
 <div class="fit-workspace{% if from_reference %} fit-example{% endif %}">
+  {% if methods %}
+  {% include "_calculation_form.html" %}
+  <section id="calc-output" aria-live="polite" aria-busy="false">
+  {% else %}
   <section class="card fit-input" id="fit-input">
     <div class="card__head"><h2>{% ui 'Исходная изотерма' %}</h2></div>
     <form method="post" action="{% url 'quick_fit' %}#fit-result" enctype="multipart/form-data" id="quick-form" novalidate>
       {% csrf_token %}{% if fit_action %}<input type="hidden" name="fit_action" value="{{ fit_action }}">{% endif %}
       <div class="card__body stack">
         <div class="row fit-links"><a href="{% url 'quick_fit' %}?new=1">{% ui 'Начать с пустой формы' %}</a><a href="{% url 'quick_fit' %}">{% ui 'Пример из справочника' %}</a></div>
-        {% if form.errors %}<div class="alert alert--error" id="fit-errors" tabindex="-1" autofocus role="alert"><div>{% if form.files %}<p>{% ui 'Для повторной загрузки выберите файл ещё раз.' %}</p>{% endif %}{% for field, errors in form.errors.items %}{% for error in errors %}<p>{{ error|ui }}</p>{% endfor %}{% endfor %}</div></div>{% endif %}
-        <div class="field"><label class="label" for="fit-system">{% ui 'Бинарная система' %} <span class="hint">{% ui '· необязательно' %}</span></label>
-          <input class="input" id="fit-system" name="solution" maxlength="200" placeholder="{% ui 'Компонент 1 + компонент 2' %}" value="{{ form.solution.value|default_if_none:'' }}" {% if form.solution.errors %}aria-invalid="true" aria-describedby="solution-error"{% endif %}>{% if form.solution.errors %}<div id="solution-error" class="error-text">{{ form.solution.errors }}</div>{% endif %}</div>
-        <div class="field"><label class="label" for="fit-temp">{% ui 'Температура, K' %}</label>
-          <input class="input input--mono" id="fit-temp" name="temperature" inputmode="decimal" required placeholder="298,15" value="{{ form.temperature.value|default_if_none:'' }}" {% if form.temperature.errors %}aria-invalid="true" aria-describedby="temperature-error"{% endif %}>{% if form.temperature.errors %}<div id="temperature-error" class="error-text">{{ form.temperature.errors }}</div>{% endif %}</div>
-        {% include "_composition_basis.html" %}
-        <div class="field"><label class="label" for="fit-points">{% ui 'Состав и Gᴱ, Дж/моль' %}</label>
-          <textarea class="textarea" id="fit-points" name="points" rows="8" spellcheck="false" placeholder="x2;GE&#10;0.2;320&#10;0.5;500" {% if form.points.errors %}aria-invalid="true" aria-describedby="points-help points-error"{% else %}aria-describedby="points-help"{% endif %}>{{ form.points.value|default_if_none:'' }}</textarea>{% if form.points.errors %}<div id="points-error" class="error-text">{{ form.points.errors }}</div>{% endif %}
-          {% include "_point_tools.html" %}
-          <p class="hint" id="points-help">{% ui 'Введите 2–500 точек. Мольные доли должны быть разными и строго между 0 и 1.' %}</p></div>
-        <div class="field"><label class="label" for="fit-file">{% ui 'Или загрузите CSV' %}</label>
-          <input class="file-input" id="fit-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" {% if form.file.errors %}aria-invalid="true" aria-describedby="fit-file-help file-error"{% else %}aria-describedby="fit-file-help"{% endif %}>{% if form.file.errors %}<div id="file-error" class="error-text">{{ form.file.errors }}</div>{% endif %}
-          <span class="hint" id="fit-file-help">{% ui 'UTF-8, до 1 МБ. Точки из файла заменят введённые строки.' %}</span></div>
+        {% include "_energy_input.html" %}
         <button class="btn btn--primary btn--block" type="submit">{% ui 'Подобрать параметры' %}</button>
       </div>
     </form>
   </section>
+  {% endif %}
   <section class="card fit-output" aria-labelledby="fit-heading"{% if plot %} id="fit-result"{% endif %}>
     {% if plot %}
     <header class="fit-header">
       <p><span role="status"><span id="fit-source">{% if from_reference %}{% ui 'Изотерма из справочника' %}{% else %}{% ui 'Результат подбора' %}{% endif %}</span><span id="fit-edited" hidden>{% ui 'Предыдущий результат' %}</span></span> · {{ temperature|floatformat:"-2" }} {% ui 'K · Точек:' %} {{ metrics.n }}</p>
       <h2 id="fit-heading">{% if system %}{{ system }}{% else %}{% ui 'Изотерма смеси' %}{% endif %}</h2>
       {% if martinez %}<a href="https://doi.org/10.1021/je0000874">{% ui 'Martínez и др. · таблица 2' %}</a>{% endif %}
-      <a class="fit-mobile-edit" href="#fit-input">{% if from_reference %}{% ui 'Редактировать точки примера' %}{% else %}{% ui 'Редактировать точки' %}{% endif %}</a>
+      <a class="fit-mobile-edit" href="{% if methods %}#calc-form{% else %}#fit-input{% endif %}">{% if from_reference %}{% ui 'Редактировать точки примера' %}{% else %}{% ui 'Редактировать точки' %}{% endif %}</a>
     </header>
     <dl class="fit-metrics">
       <div><dt>A₁₂</dt><dd>{{ a12|floatformat:4 }}</dd></div><div><dt>A₂₁</dt><dd>{{ a21|floatformat:4 }}</dd></div>
@@ -67,8 +78,7 @@
         <button class="tab" type="button" aria-pressed="false" data-plot="explore">{% ui 'Исследовать' %}</button>
         </div>
         <button class="btn" type="button" id="fit-reset">{% ui 'Сбросить масштаб' %}</button>
-        <button class="btn" type="button" id="fit-figure">{% ui 'Оформление' %} · SVG</button>
-        <button class="btn" type="button" id="fit-png" aria-label="{% ui 'Скачать PNG' %}">PNG</button>
+        <button class="btn" type="button" id="fit-figure">{% ui 'Экспорт' %}</button>
       </div>
       <section id="fit-lab" hidden aria-label="{% ui 'Исследовать' %}">
         <div class="lab-params">
@@ -107,6 +117,15 @@
     <div class="empty"><div class="empty__icon">{% include "_icon.html" with name="chart" size=40 %}</div><h2 id="fit-heading">{% ui 'Модель и отклонения' %}</h2><p>{% ui 'Укажите температуру и экспериментальные точки, затем запустите подбор.' %}</p></div>
     {% endif %}
   </section>
+  {% if methods %}</section>{% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script type="module" src="{% static 'js/quick-form.js' %}"></script>{% if plot %}<script type="module" src="{% static 'js/quick-fit.js' %}"></script>{% endif %}{% endblock %}
+{% block scripts %}
+{% if methods %}
+  {% if replay %}{{ replay|json_script:"replay" }}{% endif %}
+  <script type="module" src="{% static 'js/calculate.js' %}"></script>
+{% else %}
+  <script type="module" src="{% static 'js/quick-form.js' %}"></script>
+{% endif %}
+{% if plot %}<script type="module" src="{% static 'js/quick-fit.js' %}"></script>{% endif %}
+{% endblock %}

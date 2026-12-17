@@ -95,7 +95,7 @@ Click a legend entry to toggle a curve and its points. Check component order bef
 
 ## Plots and reports
 
-Open the appearance controls in Quick fit or results, or use the export controls in the Plotly toolbar. Adjust palette, labels, line width, grid and legend. SVG and PNG exports preserve zoom and visible series on white. Line styles distinguish curves in monochrome.
+Choose **Export** in Quick fit or results, or use the export controls in the Plotly toolbar. Adjust palette, labels, line width, grid and legend. For PDF, choose **Print / PDF** and save as PDF in the browser print dialog. SVG and PNG exports preserve zoom and visible series on white. Line styles distinguish curves in monochrome.
 
 The browser remembers export settings. Apply them to the site to update interactive plots with theme support. Export dimensions only affect files. Restore the site style to reset the screen view.
 

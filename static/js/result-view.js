@@ -139,13 +139,6 @@ function setupTabs(root, renderers) {
     show(tabs.find(t => t.dataset.panel === el.dataset.chart));
   };
   card.querySelector("[data-figure]").onclick = () => openFigure(active());
-  card.querySelectorAll("[data-download]").forEach(button => {
-    button.onclick = () => {
-      if (active()?.data) window.Plotly.downloadImage(active(), {
-        format: button.dataset.download, filename: "curvative-" + active().dataset.chart, width: 1400, height: 860,
-      });
-    };
-  });
   const expand = card.querySelector("[data-expand]");
   expand.hidden = !document.fullscreenEnabled;
   expand.onclick = () => document.fullscreenElement ? document.exitFullscreen() : card.requestFullscreen();
@@ -153,7 +146,6 @@ function setupTabs(root, renderers) {
     expand.textContent = document.fullscreenElement ? translate("Свернуть") : translate("На весь экран");
     resize(active());
   };
-  card.querySelector("[data-print]").onclick = () => window.print();
   return () => {
     drawn.clear();
     show(tabs.find(t => t.getAttribute("aria-selected") === "true"));
@@ -174,9 +166,6 @@ function chartCard(id, tabs) {
           <button type="button" class="btn btn--sm" data-expand>${translate("На весь экран")}</button>
           <button type="button" class="btn btn--sm" data-reset-zoom>${translate("Сбросить масштаб")}</button>
           <button type="button" class="btn btn--sm" data-figure>${figureLabel}</button>
-          <button type="button" class="btn btn--sm" data-download="png">PNG</button>
-          <button type="button" class="btn btn--sm" data-download="svg">SVG</button>
-          <button type="button" class="btn btn--sm" data-print>${translate("Печать / PDF")}</button>
         </div>
         ${tabs.map(([key, , note]) => `
           <div id="${id}-panel-${key}" role="tabpanel" aria-labelledby="${id}-tab-${key}" hidden>

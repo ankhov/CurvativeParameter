@@ -13,8 +13,8 @@ const steps = [
     "На графике показана разность модели и измерения. Точки выше нуля означают, что модель завышает Gᴱ.",
     "Each point shows model minus measurement. Points above zero indicate that the model overestimates Gᴱ."],
   ["#fit-figure", "curve", "Экспорт", "Export",
-    "Откройте оформление для экспорта SVG или PNG. Под графиком можно скачать CSV и перенести точки в личный набор.",
-    "Open figure settings to export SVG or PNG. Below the chart you can download CSV or transfer the points to a dataset."],
+    "Нажмите «Экспорт», настройте оформление и выберите PDF, SVG или PNG. Под графиком можно скачать CSV и перенести точки в личный набор.",
+    "Choose Export to style the figure and select PDF, SVG or PNG. Below the chart you can download CSV or transfer the points to a dataset."],
 ];
 
 export function installGuide(show) {

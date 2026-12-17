@@ -1,4 +1,9 @@
 {
+  "Экспорт": "Export",
+  "Текст, Excel или CSV": "Text, Excel or CSV",
+  "Вставьте два столбца из Excel или введите точки текстом.": "Paste two columns from Excel or enter points as text.",
+  "Метод наименьших квадратов": "Least squares",
+  "Без записи в историю": "Not saved to history",
   "Аналитика быстрого подбора": "Quick fit analytics",
   "Сбор событий быстрого подбора отключён.": "Quick fit event collection is disabled.",
   "Сбор событий включён. Мы сохраняем этап подбора, сценарий, время, случайные идентификаторы и разрешённые метки перехода. События связаны с сеансом. В таблицу событий не попадают точки, имена файлов и имена пользователей.": "Event collection is enabled. We record the fitting stage, scenario, time, random identifiers and approved campaign tags. Events are linked to the session. The event table excludes measurements, file names and usernames.",

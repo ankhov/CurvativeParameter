@@ -2,7 +2,7 @@ import { prepareSelects } from "./select.js";
 
 const en = document.documentElement.lang === "en";
 const t = (ru, english) => en ? english : ru;
-export const figureLabel = t("Оформление", "Figure settings");
+export const figureLabel = t("Экспорт", "Export");
 const palette = ["#005f9e", "#b34100", "#007657", "#863c85", "#886000", "#304662"];
 const dashes = ["solid", "dash", "dot", "dashdot", "longdash", "longdashdot"];
 const screenKey = "curvative-chart-style-v1";
@@ -115,6 +115,7 @@ export function openFigure(chart) {
         </div>
       </div>
       <footer><span role="status" class="hint"></span>
+        <button type="button" class="btn" data-format="pdf">${t("Печать / PDF","Print / PDF")}</button>
         <button type="button" class="btn" data-format="png">PNG</button>
         <button type="button" class="btn btn--primary" data-format="svg">${t("Скачать SVG","Download SVG")}</button></footer>
     </form>`;
@@ -168,6 +169,25 @@ export function openFigure(chart) {
         button.onclick = async () => {
           const format = button.dataset.format;
           try {
+            if (format === "pdf") {
+              const frame = document.createElement("iframe");
+              frame.style.cssText = "position:fixed;width:1px;height:1px;border:0";
+              dialog.append(frame);
+              try {
+                const doc = frame.contentDocument;
+                const style = doc.createElement("style");
+                style.textContent = "@page {size: landscape} body {margin:0} img {width:100%;height:98vh;object-fit:contain}";
+                doc.head.append(style);
+                const image = doc.createElement("img");
+                doc.body.append(image);
+                image.src = src;
+                await image.decode();
+                frame.contentWindow.print();
+              } finally {
+                frame.remove();
+              }
+              return;
+            }
             const link = document.createElement("a");
             link.download = "curvative-" + (chart.dataset.chart || chart.id || "figure") + "." + format;
             link.href = format === "svg" ? src : await Plotly.toImage(plot, {format, width, height});
