@@ -40,6 +40,39 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
             "el => [el.getBoundingClientRect().top + scrollY, el.offsetWidth, el.offsetHeight]"
         )
 
+    def test_unified_calculation(self):
+        page = self.page(1320)
+        page.goto(self.live_server_url + reverse("quick_fit"))
+        page.wait_for_selector("#fit-plot .point")
+        self.assertEqual(page.input_value("#method"), "least_squares")
+        page.click("#fit-figure")
+        page.wait_for_selector("[data-format=pdf]:enabled")
+        self.assertEqual(page.locator("[data-format]").count(), 3)
+        page.evaluate("""() => {
+            const append = Element.prototype.append;
+            document.querySelector(".figure-settings").append = function(frame) {
+                append.call(this, frame);
+                frame.contentWindow.print = () => {
+                    window.printed = frame.contentDocument.querySelector("img").src;
+                };
+            };
+        }""")
+        page.click("[data-format=pdf]")
+        page.wait_for_function("window.printed && window.printed === document.querySelector('.figure-paper img').src")
+        page.keyboard.press("Escape")
+        page.select_option("#dataset", str(self.table.pk))
+        page.click("#calc-submit")
+        page.wait_for_selector("#fit-plot .point")
+        self.assertTrue(page.is_visible("#direct-note"))
+        page.select_option("#method", "all")
+        with page.expect_response(self.live_server_url + reverse("api_calculate")) as response:
+            page.click("#calc-submit")
+        page.wait_for_selector("#calc-output [data-figure]")
+        result = response.value.json()
+        self.assertEqual(len(result["runs"]), 5)
+        self.assertTrue(result["result_id"])
+        self.assert_fits(page)
+
     def test_home_tour(self):
         page = self.page(1320, "en")
         page.context.clear_cookies(name="sessionid")
@@ -124,7 +157,7 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
         page.goto(self.live_server_url + reverse("dataset_create"))
         page.fill("#id_points", "0.2;300\n0.4;500\n0.9;150")
         page.hover("#preview-chart .nsewdrag")
-        page.click('#preview-chart [data-title="Figure settings"]')
+        page.click('#preview-chart [data-title="Export"]')
         dialog.locator("[data-format=svg]:enabled").wait_for()
 
     def test_single_run_drag_zoom_follows_tabs(self):
@@ -551,7 +584,7 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
             page.goto(self.live_server_url + reverse("quick_fit"))
             page.wait_for_selector("#fit-plot .point")
             self.assertEqual(style(".fit-switch [aria-pressed=true]"), selected)
-            self.assertEqual(style("#quick-form .btn--primary"), search)
+            self.assertEqual(style(".fit-input .btn--primary"), search)
             self.assertEqual(style("#transfer-fit"), search)
             page.goto(self.live_server_url + reverse("crosscheck"))
             self.assertAlmostEqual(self.geometry(page, "#cross-form")[0],
@@ -575,7 +608,7 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
                     method.focus()
                     for key in ("Space", "Home", "Enter"):
                         page.keyboard.press(key)
-                    self.assertEqual(method.input_value(), "gauss")
+                    self.assertEqual(method.input_value(), "least_squares")
                 else:
                     self.assertFalse(method.locator("button").count())
                 page.goto(self.live_server_url + reverse("quick_fit"))

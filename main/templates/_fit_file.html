@@ -1,0 +1,3 @@
+        <div class="field"><label class="label" for="fit-file">{% ui 'Или загрузите CSV' %}</label>
+          <input class="file-input" id="fit-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" {% if form.file.errors %}aria-invalid="true" aria-describedby="fit-file-help file-error"{% else %}aria-describedby="fit-file-help"{% endif %}>{% if form.file.errors %}<div id="file-error" class="error-text">{{ form.file.errors }}</div>{% endif %}
+          <span class="hint" id="fit-file-help">{% ui 'UTF-8, до 1 МБ. Точки из файла заменят введённые строки.' %}</span></div>

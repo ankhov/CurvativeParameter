@@ -414,7 +414,8 @@ def calculate(request):
             replay["p1"], replay["p2"] = ds["saturation"]
     tables = visible_tables(request.user).filter(p1_sat__isnull=not pressure).annotate(n_points=Count("points"))
     selected = request.GET.get("dataset")
-    return render(request, "calculate.html", {
+    return render(request, "quick_fit.html", {
+        "form": IsothermForm(),
         "tables": tables, "methods": METHOD_CHOICES, "pressure_fit": pressure, "saturation": SATURATION,
         "replay": replay, "compare_methods": request.GET.get("method") == "all",
         "selected": int(selected) if selected and selected.isdigit() else None,
@@ -633,7 +634,7 @@ def quick_fit(request):
     if request.method == "POST":
         return quick_fit_submit(request)
     if request.GET.get("new") == "1":
-        return render(request, "quick_fit.html", {"form": IsothermForm(), "fit_action": fit_analytics.form_token(request, "own")})
+        return fit_page(request, {"form": IsothermForm(), "fit_action": fit_analytics.form_token(request, "own")})
     series = request.GET.get("series")
     if series is None:
         system, temperature = EXAMPLE_SYSTEM, home_example.TEMPERATURE
@@ -651,9 +652,28 @@ def quick_fit(request):
                             from_reference=True)
 
 
+def fit_page(request, context):
+    if request.user.is_authenticated:
+        context.update(tables=visible_tables(request.user).filter(p1_sat__isnull=True).annotate(n_points=Count("points")),
+                       methods=METHOD_CHOICES, direct=True)
+    return render(request, "quick_fit.html", context)
+
+
 @limited_calculation
 def quick_fit_submit(request):
-    form = IsothermForm(request.POST, request.FILES)
+    data = request.POST
+    if request.user.is_authenticated and data.get("dataset"):
+        pk = data["dataset"]
+        if not pk.isascii() or not pk.isdecimal() or len(pk) > 18:
+            raise Http404
+        table = get_visible_table(request.user, int(pk))
+        if table.saturation:
+            raise Http404
+        x, g = table.xy()
+        data = data.copy()
+        data.update({"temperature": str(table.temperature), "solution": table.solution or table.title,
+                     "basis": "x2", "points": "\n".join(f"{a};{b}" for a, b in zip(x, g))})
+    form = IsothermForm(data, None if data.get("dataset") else request.FILES)
     if form.is_valid():
         data = form.cleaned_data
         try:
@@ -666,7 +686,7 @@ def quick_fit_submit(request):
         except ValueError as error:
             form.add_error(None, ui(str(error)))
     fit_analytics.event(request.POST.get("fit_action"), "failure")
-    return render(request, "quick_fit.html", {"form": form, "fit_action": fit_analytics.form_token(request)})
+    return fit_page(request, {"form": form, "fit_action": fit_analytics.form_token(request)})
 
 
 def quick_fit_result(request, form, system, temperature, points, from_reference=False):
@@ -684,7 +704,7 @@ def quick_fit_result(request, form, system, temperature, points, from_reference=
                              r["gmod"] - r["gexp"], r["abs"], r["rel"]])
         return csv_response(buf.getvalue(), f"margules-{temperature:g}K.csv")
     points_text = "\n".join(f"{xi}; {gi}" for xi, gi in points)
-    return render(request, "quick_fit.html", {
+    return fit_page(request, {
         "form": form, "system": system, "temperature": temperature, "points_text": points_text,
         "pressure_model": signing.dumps({"system": system, "temperature": temperature,
                                          "a12": a12, "a21": a21, "xmin": min(x), "xmax": max(x)},
@@ -754,7 +774,8 @@ def search_index(request):
             url += "?" + urlencode(query)
         items.append(dict(group=ui(group), icon=icon, title=title if pk else ui(title), url=url, keywords=keywords))
 
-    add("Разделы", "curve", "Быстрый подбор", "quick_fit", new=1, keywords="csv изотерма")
+    if not request.user.is_authenticated:
+        add("Разделы", "curve", "Быстрый подбор", "quick_fit", new=1, keywords="csv изотерма")
     add("Разделы", "library", "Справочник смесей", "reference")
     add("Разделы", "pressure", "Давления чистых веществ", "reference", section="pressure")
     if request.user.is_authenticated:
@@ -909,18 +930,28 @@ def api_calculate(request):
     pk, method = request.POST.get("dataset", ""), request.POST.get("method", "")
     pressure = request.POST.get("mode") == "pressure"
     if not pk and request.POST.get("mode") == "energy":
-        form = IsothermForm(request.POST)
+        form = IsothermForm(request.POST, request.FILES)
         if not form.is_valid():
             return json_error(" ".join(f"{ui(form[key].label)}: {ui(error)}" for key, errors in form.errors.items()
                                        for error in errors))
         t = form.cleaned_data["temperature"]
         x, g = zip(*form.cleaned_data["parsed_points"])
         table = None
-        dataset = {"title": ui("Избыточная энергия смеси"), "temperature": t, "x": x, "g": g}
+        solution = form.cleaned_data["solution"]
+        dataset = {"title": solution or ui("Избыточная энергия смеси"), "solution": solution,
+                   "temperature": t, "x": x, "g": g}
     elif pressure and not pk:
         try:
             t, p1, p2 = pressure_conditions(request.POST)
-            points = parse_points(request.POST.get("points", ""), pressure=True, basis=request.POST.get("basis", "x2"))
+            text = request.POST.get("points", "")
+            if upload := request.FILES.get("file"):
+                if upload.size > 1024 * 1024:
+                    return json_error("Файл больше 1 МБ.")
+                try:
+                    text = upload.read().decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    return json_error("Файл должен быть в кодировке UTF-8.")
+            points = parse_points(text, pressure=True, basis=request.POST.get("basis", "x2"))
             x, g = zip(*points)
             validate_pressure_fit(x)
         except forms.ValidationError as exc:

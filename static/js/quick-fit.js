@@ -73,11 +73,16 @@ function enableChart() {
   });
   show("curve");
   installGuide(show);
-  new ResizeObserver(() => Plotly.Plots.resize(chart)).observe(chart);
+  const resize = new ResizeObserver(() => {
+    if (!chart.isConnected) return resize.disconnect();
+    if (chart.offsetWidth) Plotly.Plots.resize(chart);
+  });
+  resize.observe(chart);
 }
 const observer = new IntersectionObserver(entries => {
   if (!entries.some(entry => entry.isIntersecting)) return;
   observer.disconnect();
+  if (window.Plotly?.react) return enableChart();
   const script = document.createElement("script");
   script.src = chart.dataset.src;
   const done = pending(chart, translate("Загружаем график…"), "plot");
@@ -97,7 +102,6 @@ const observer = new IntersectionObserver(entries => {
 });
 observer.observe(document.querySelector(".fit-body"));
 document.getElementById("fit-figure").onclick = () => openFigure(chart);
-document.getElementById("fit-png").onclick = () => Plotly.downloadImage(chart, {format: "png", filename: "isotherm"});
 document.getElementById("fit-reset").onclick = () => Plotly.relayout(chart, {"xaxis.range": [0, 1], "yaxis.autorange": true});
 const transfer = document.getElementById("transfer-fit");
 const note = document.getElementById("transfer-note");
@@ -114,7 +118,8 @@ transfer.addEventListener("click", () => {
   }
   location.assign(transfer.dataset.url);
 });
-document.getElementById("quick-form").addEventListener("input", () => {
+document.querySelector("#quick-form, #calc-form").addEventListener("input", event => {
+  if (!chart.isConnected || ["method", "title"].includes(event.target.name)) return;
   document.getElementById("fit-source").hidden = true;
   document.getElementById("fit-edited").hidden = false;
   transfer.form.elements.output.querySelector("span").textContent = translate("Предыдущий CSV");

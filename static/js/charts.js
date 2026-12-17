@@ -16,7 +16,7 @@ const config = {
     name: figureLabel, click: openFigure,
     icon: { width: 24, height: 24, path: "M2 5h5V3h4v6H7V7H2zM13 5h9v2h-9zM2 11h11v2H2zM15 9h4v2h3v2h-3v2h-4zM2 17h3v-2h4v6H5v-2H2zM11 17h11v2H11z" },
   }],
-  modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines",
+  modeBarButtonsToRemove: ["toImage", "select2d", "lasso2d", "autoScale2d", "toggleSpikelines",
     "hoverClosestCartesian", "hoverCompareCartesian"],
   toImageButtonOptions: { format: "png", scale: 2, filename: "curvativeparameter" },
 };

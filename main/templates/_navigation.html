@@ -7,9 +7,8 @@
       <span>Curvative Parameter</span>
     </a>
     <nav class="nav" id="site-nav" aria-label="{% ui 'Основная навигация' %}">
-      <a href="{% url 'quick_fit' %}" {% if p == 'quick_fit' or p == 'pressure_check' %}aria-current="page"{% endif %}>{% ui 'Быстрый подбор' %}</a>
+      <a href="{% url 'quick_fit' %}" {% if p == 'quick_fit' or p == 'pressure_check' or p == 'calculate' %}aria-current="page"{% endif %}>{% if user.is_authenticated %}{% ui 'Расчёт' %}{% else %}{% ui 'Быстрый подбор' %}{% endif %}</a>
       {% if user.is_authenticated %}
-        <a href="{% url 'calculate' %}" {% if p == 'calculate' %}aria-current="page"{% endif %}>{% ui 'Расчёт' %}</a>
         <a href="{% url 'dataset_list' %}" {% if p|slice:":7" == 'dataset' or p == 'compare_isotherms' %}aria-current="page"{% endif %}>{% ui 'Наборы данных' %}</a>
         <a href="{% url 'result_list' %}" {% if p|slice:":6" == 'result' %}aria-current="page"{% endif %}>{% ui 'История' %}</a>
       {% endif %}
